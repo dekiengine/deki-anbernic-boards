@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cstring>
 #include <fstream>
+#include <set>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -92,6 +93,82 @@ bool AnbernicIsArm64Elf(const fs::path& path)
     }
     return h[0] == 0x7f && h[1] == 'E' && h[2] == 'L' && h[3] == 'F' && h[4] == 2 /* 64-bit */ &&
            h[5] == 1 /* little-endian */ && h[18] == 183 && h[19] == 0;
+}
+// The store's name of the system a platform builds for: its storeTarget
+// option, or the name of a model this package ships.
+std::string AnbernicStoreTarget(const PlatformConfig& config)
+{
+    const std::string named = config.Option("storeTarget");
+    if (!named.empty())
+    {
+        return named;
+    }
+    return config.id == "anbernic_rg40xx_h" ? "anbernic-rg40xxh" : std::string();
+}
+
+// The version code as a number, or 0 when it is not 1 to 2,000,000,000.
+int AnbernicVersionCode(const std::string& text)
+{
+    if (text.empty() || text.size() > 10 ||
+        !std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; }))
+    {
+        return 0;
+    }
+    const long long code = std::stoll(text);
+    return code >= 1 && code <= 2000000000 ? static_cast<int>(code) : 0;
+}
+
+// What a device must have for the packages a build compiles, into `needs`:
+// each package names it in its package.json ("deviceNeeds": ["wifi"]).
+// Sorted, each once. False, with `error` set, for a need that is not a name
+// the store's device list uses: leaving it out would offer the app to
+// devices without it.
+bool AnbernicDeviceNeeds(const std::string& projectPath, const PlatformConfig& config,
+                         const std::vector<std::string>& packageDefines, std::vector<std::string>& needs,
+                         std::string& error)
+{
+    const auto packages = CMakeGen::ScanPackageManifests(projectPath);
+    // The packages the platform always needs, whether or not a scene names
+    // one of their components, as the build does.
+    std::vector<std::string> defines = packageDefines;
+    for (const auto& id : config.requiresPackages)
+    {
+        for (const auto& pkg : packages)
+        {
+            if ((pkg.id == id || pkg.dirName == id) && !pkg.buildDefine.empty() &&
+                std::find(defines.begin(), defines.end(), pkg.buildDefine) == defines.end())
+            {
+                defines.push_back(pkg.buildDefine);
+            }
+        }
+    }
+    const auto active = CMakeGen::ResolveActivePackages(packages, defines, config.Capabilities());
+    std::set<std::string> found;
+    for (const auto& pkg : packages)
+    {
+        if (!active.count(pkg.id) && !active.count(pkg.dirName))
+        {
+            continue;
+        }
+        std::ifstream in(fs::path(GetPackagesDirectory(projectPath)) / pkg.dirName / "package.json");
+        const nlohmann::json manifest = nlohmann::json::parse(in, nullptr, false);
+        if (manifest.is_discarded() || !manifest.contains("deviceNeeds") || !manifest["deviceNeeds"].is_array())
+        {
+            continue;
+        }
+        for (const auto& need : manifest["deviceNeeds"])
+        {
+            if (!need.is_string() || !IsStoreNeedName(need.get<std::string>()))
+            {
+                error = "package '" + pkg.id +
+                        "' names a device need that is not lowercase letters, digits and '-': " + need.dump();
+                return false;
+            }
+            found.insert(need.get<std::string>());
+        }
+    }
+    needs.assign(found.begin(), found.end());
+    return true;
 }
 }  // namespace
 
@@ -299,6 +376,32 @@ std::vector<std::string> AnbernicBuilder::ValidatePlatform(const PlatformConfig&
     {
         problems.push_back("frameworkOptions.sshCard '" + card + "' is not a plain folder such as /mnt/mmc");
     }
+
+    // The store's zip, made once the app has an id.
+    const std::string appId = config.Option("appId");
+    if (!appId.empty())
+    {
+        if (!IsStoreAppId(appId))
+        {
+            problems.push_back("frameworkOptions.appId '" + appId +
+                               "' is not an app id: two or more parts joined by dots, each of lowercase letters, "
+                               "digits, '-' and '_' (com.example.game)");
+        }
+        if (!IsStoreAppVersion(config.Option("appVersion", "0.1.0")))
+        {
+            problems.push_back("frameworkOptions.appVersion '" + config.Option("appVersion") +
+                               "' is not a version: a letter or digit, then letters, digits and . + - (1.0.2)");
+        }
+        if (AnbernicVersionCode(config.Option("appVersionCode", "1")) == 0)
+        {
+            problems.push_back("frameworkOptions.appVersionCode '" + config.Option("appVersionCode") +
+                               "' is not a whole number from 1 to 2000000000");
+        }
+        if (AnbernicStoreTarget(config).empty())
+        {
+            problems.push_back("frameworkOptions.storeTarget is not set: the Deki store's name of this model");
+        }
+    }
     return problems;
 }
 
@@ -333,6 +436,9 @@ public:
         Copy(m_Host, config.Option("sshHost"));
         Copy(m_User, config.Option("sshUser", "root"));
         Copy(m_Card, config.Option("sshCard", "/mnt/mmc"));
+        Copy(m_AppId, config.Option("appId"));
+        Copy(m_Version, config.Option("appVersion", "0.1.0"));
+        Copy(m_VersionCode, config.Option("appVersionCode", "1"));
     }
 
     void Draw() override
@@ -374,6 +480,24 @@ public:
             ImGui::PopTextWrapPos();
             SchematicSectionEnd();
         }
+        if (SchematicSectionBegin("Store"))
+        {
+            BeginPropertyContext();
+            EditorUI& ui = EditorUI::Get();
+            ui.PropertyRow("App ID");
+            ui.InputTextWithHint("##AppId", "com.example.game", m_AppId, sizeof(m_AppId));
+            ui.PropertyRow("Version");
+            ui.InputText("##AppVersion", m_Version, sizeof(m_Version));
+            ui.PropertyRow("Version Code");
+            ui.InputText("##AppVersionCode", m_VersionCode, sizeof(m_VersionCode));
+            EndPropertyContext();
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextColored(Palette::Dim, "%s",
+                               Tr("With an app ID, each build also makes a zip for the Deki store. Raise the version "
+                                  "code for every version you send."));
+            ImGui::PopTextWrapPos();
+            SchematicSectionEnd();
+        }
     }
 
     void ApplyToConfig(PlatformConfig& config) const override
@@ -383,6 +507,9 @@ public:
         config.SetOption("sshHost", Trimmed(m_Host));
         config.SetOption("sshUser", Trimmed(m_User).empty() ? "root" : Trimmed(m_User));
         config.SetOption("sshCard", Trimmed(m_Card).empty() ? "/mnt/mmc" : Trimmed(m_Card));
+        config.SetOption("appId", Trimmed(m_AppId));
+        config.SetOption("appVersion", Trimmed(m_Version).empty() ? "0.1.0" : Trimmed(m_Version));
+        config.SetOption("appVersionCode", Trimmed(m_VersionCode).empty() ? "1" : Trimmed(m_VersionCode));
     }
 
 private:
@@ -405,6 +532,9 @@ private:
     char m_Host[128] = "";
     char m_User[128] = "";
     char m_Card[128] = "";
+    char m_AppId[128] = "";
+    char m_Version[128] = "";
+    char m_VersionCode[128] = "";
 };
 }  // namespace
 
@@ -421,6 +551,12 @@ std::unique_ptr<IPlatformEditorUI> AnbernicBuilder::CreateEditorUI(const Platfor
     TrMark("Card Folder"),
     TrMark("With an address, Install offers the handheld over Wi-Fi beside its SD card. It logs in with this "
            "computer's SSH key; the package README says how to add it."),
+    TrMark("Store"),
+    TrMark("App ID"),
+    TrMark("Version"),
+    TrMark("Version Code"),
+    TrMark("With an app ID, each build also makes a zip for the Deki store. Raise the version code for every "
+           "version you send."),
 };
 
 std::vector<std::pair<std::string, std::string>> AnbernicBuilder::DescribePlatform(const PlatformConfig& config) const
@@ -432,6 +568,8 @@ std::vector<std::pair<std::string, std::string>> AnbernicBuilder::DescribePlatfo
     rows.push_back({ "Output", "App in Roms/APPS (stock firmware)" });
     SshTarget ssh;
     rows.push_back({ "Install over Wi-Fi", SshTargetOf(config, ssh) ? ssh.user + "@" + ssh.host : "off" });
+    const std::string appId = config.Option("appId");
+    rows.push_back({ "Deki store", appId.empty() ? "off" : appId + " " + config.Option("appVersion", "0.1.0") });
     return rows;
 }
 
@@ -704,6 +842,47 @@ void AnbernicBuilder::DoBuild(const std::string& projectPath, BuildOutputCallbac
                 sources.folder + "/)",
             false);
         out("Install puts it on the SD card; or copy what is in APPS/ into Roms/APPS/ on the card yourself.", false);
+    }
+
+    // The app as the Deki store takes it, once it has an id.
+    StoreAppDescription description;
+    description.id = m_PlatformConfig.Option("appId");
+    if (description.id.empty())
+    {
+        if (out)
+        {
+            out("No zip for the Deki store: give the app an id in the platform's Store section to make one.", false);
+        }
+    }
+    else
+    {
+        description.name = sources.label;
+        description.version = m_PlatformConfig.Option("appVersion", "0.1.0");
+        description.versionCode = AnbernicVersionCode(m_PlatformConfig.Option("appVersionCode", "1"));
+        description.target = AnbernicStoreTarget(m_PlatformConfig);
+        description.screenWidth = m_PlatformConfig.screenWidth;
+        description.screenHeight = m_PlatformConfig.screenHeight;
+        if (!IsStoreAppId(description.id) || !IsStoreAppVersion(description.version) || description.versionCode == 0 ||
+            description.target.empty())
+        {
+            Fail("The Store section is not right (app id, version, version code); the platform's settings say what "
+                 "is wrong.",
+                 out, progress);
+            return;
+        }
+        const fs::path zipPath = fs::path(buildDir) / "store" / (sources.folder + ".zip");
+        if (!AnbernicDeviceNeeds(projectPath, m_PlatformConfig, m_PackageDefines, description.needs, error) ||
+            !WriteStoreZip(fs::path(buildDir) / "APPS" / sources.folder, sources.icon, description, zipPath, error))
+        {
+            Fail("Could not make the zip for the Deki store: " + error, out, progress);
+            return;
+        }
+        if (out)
+        {
+            out("Deki store: " + zipPath.generic_string() + " (" + description.id + " " + description.version +
+                    ", version code " + std::to_string(description.versionCode) + ")",
+                false);
+        }
     }
     Report(BuildState::Completed, "Build succeeded", 1.0f, progress);
 }

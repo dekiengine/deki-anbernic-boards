@@ -2,11 +2,15 @@
 
 #include <deki-editor/EditorHttpUtils.h>
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -552,6 +556,275 @@ bool InstallStockApp(const fs::path& appsDir, const fs::path& cardRoot, const st
         }
     }
     progress(1.0f, "Installed");
+    return true;
+}
+
+// ============================================================================
+// The app as the Deki store takes it
+// ============================================================================
+
+namespace
+{
+bool IsStoreIdPart(const std::string& part)
+{
+    if (part.empty())
+    {
+        return false;
+    }
+    const auto isLetterOrDigit = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'); };
+    if (!isLetterOrDigit(part.front()) || !isLetterOrDigit(part.back()))
+    {
+        return false;
+    }
+    return std::all_of(part.begin(), part.end(), [&](char c) { return isLetterOrDigit(c) || c == '-' || c == '_'; });
+}
+
+// The CRC-32 a zip keeps of each file (the one of IEEE 802.3, reflected).
+uint32_t ZipCrc32(const std::vector<uint8_t>& data)
+{
+    static const auto table = []
+    {
+        std::array<uint32_t, 256> t{};
+        for (uint32_t n = 0; n < 256; ++n)
+        {
+            uint32_t c = n;
+            for (int k = 0; k < 8; ++k)
+            {
+                c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            }
+            t[n] = c;
+        }
+        return t;
+    }();
+    uint32_t crc = 0xFFFFFFFFu;
+    for (uint8_t byte : data)
+    {
+        crc = table[(crc ^ byte) & 0xFF] ^ (crc >> 8);
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
+void PutLe16(std::vector<uint8_t>& out, uint32_t v)
+{
+    out.push_back(static_cast<uint8_t>(v));
+    out.push_back(static_cast<uint8_t>(v >> 8));
+}
+
+void PutLe32(std::vector<uint8_t>& out, uint32_t v)
+{
+    PutLe16(out, v & 0xFFFF);
+    PutLe16(out, v >> 16);
+}
+
+// One file of the zip: its name in the zip, its bytes, and its Unix mode.
+struct ZipEntry
+{
+    std::string name;
+    std::vector<uint8_t> data;
+    uint32_t mode = 0100644;
+};
+
+bool ReadWholeFile(const fs::path& path, std::vector<uint8_t>& out)
+{
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+    {
+        return false;
+    }
+    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return !in.bad();
+}
+
+// The zip of `entries`, each stored as it is. Every entry has the same time
+// (1 January 1980, a zip's first day), so the same app makes the same zip.
+// The names are UTF-8 (flag 11) and the modes Unix ones, so DekiGame stays
+// executable once unpacked.
+std::vector<uint8_t> StoredZip(const std::vector<ZipEntry>& entries)
+{
+    constexpr uint32_t kTime = 0;
+    constexpr uint32_t kDate = (0 << 9) | (1 << 5) | 1;
+    constexpr uint32_t kUtf8Names = 1 << 11;
+    std::vector<uint8_t> out;
+    std::vector<uint8_t> central;
+    for (const ZipEntry& entry : entries)
+    {
+        const uint32_t crc = ZipCrc32(entry.data);
+        const uint32_t size = static_cast<uint32_t>(entry.data.size());
+        const uint32_t offset = static_cast<uint32_t>(out.size());
+
+        PutLe32(out, 0x04034b50);
+        PutLe16(out, 20);  // version needed: 2.0
+        PutLe16(out, kUtf8Names);
+        PutLe16(out, 0);  // stored
+        PutLe16(out, kTime);
+        PutLe16(out, kDate);
+        PutLe32(out, crc);
+        PutLe32(out, size);
+        PutLe32(out, size);
+        PutLe16(out, static_cast<uint32_t>(entry.name.size()));
+        PutLe16(out, 0);  // no extra field
+        out.insert(out.end(), entry.name.begin(), entry.name.end());
+        out.insert(out.end(), entry.data.begin(), entry.data.end());
+
+        PutLe32(central, 0x02014b50);
+        PutLe16(central, (3 << 8) | 20);  // made by: Unix, 2.0
+        PutLe16(central, 20);
+        PutLe16(central, kUtf8Names);
+        PutLe16(central, 0);
+        PutLe16(central, kTime);
+        PutLe16(central, kDate);
+        PutLe32(central, crc);
+        PutLe32(central, size);
+        PutLe32(central, size);
+        PutLe16(central, static_cast<uint32_t>(entry.name.size()));
+        PutLe16(central, 0);  // extra
+        PutLe16(central, 0);  // comment
+        PutLe16(central, 0);  // disk
+        PutLe16(central, 0);  // internal attributes
+        PutLe32(central, entry.mode << 16);
+        PutLe32(central, offset);
+        central.insert(central.end(), entry.name.begin(), entry.name.end());
+    }
+    const uint32_t centralOffset = static_cast<uint32_t>(out.size());
+    out.insert(out.end(), central.begin(), central.end());
+    PutLe32(out, 0x06054b50);
+    PutLe16(out, 0);
+    PutLe16(out, 0);
+    PutLe16(out, static_cast<uint32_t>(entries.size()));
+    PutLe16(out, static_cast<uint32_t>(entries.size()));
+    PutLe32(out, static_cast<uint32_t>(central.size()));
+    PutLe32(out, centralOffset);
+    PutLe16(out, 0);  // no comment
+    return out;
+}
+}  // namespace
+
+bool IsStoreAppId(const std::string& id)
+{
+    if (id.empty() || id.size() > 64)
+    {
+        return false;
+    }
+    size_t parts = 0;
+    size_t start = 0;
+    while (true)
+    {
+        const size_t dot = id.find('.', start);
+        if (!IsStoreIdPart(id.substr(start, dot == std::string::npos ? std::string::npos : dot - start)))
+        {
+            return false;
+        }
+        ++parts;
+        if (dot == std::string::npos)
+        {
+            break;
+        }
+        start = dot + 1;
+    }
+    return parts >= 2;
+}
+
+bool IsStoreAppVersion(const std::string& version)
+{
+    if (version.empty() || version.size() > 32 || !std::isalnum(static_cast<unsigned char>(version[0])))
+    {
+        return false;
+    }
+    return std::all_of(version.begin(), version.end(),
+                       [](char c)
+                       {
+                           return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                                  c == '.' || c == '+' || c == '-';
+                       });
+}
+
+bool IsStoreNeedName(const std::string& need)
+{
+    return !need.empty() && need.size() <= 32 &&
+           std::all_of(need.begin(), need.end(),
+                       [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
+}
+
+std::string StoreAppDescriptionJson(const StoreAppDescription& description)
+{
+    nlohmann::json json;
+    json["format"] = 1;
+    json["id"] = description.id;
+    json["name"] = description.name;
+    json["version"] = description.version;
+    json["versionCode"] = description.versionCode;
+    json["target"] = description.target;
+    json["system"] = { { "name", "anbernic" } };
+    json["needs"] = description.needs;
+    if (description.screenWidth > 0 && description.screenHeight > 0)
+    {
+        json["minScreen"] = std::to_string(description.screenWidth) + "x" + std::to_string(description.screenHeight);
+    }
+    // A name that is not UTF-8 is written with U+FFFD where it breaks, not thrown.
+    return json.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n";
+}
+
+bool WriteStoreZip(const fs::path& appDir, const fs::path& icon, const StoreAppDescription& description,
+                   const fs::path& zipPath, std::string& error)
+{
+    std::vector<ZipEntry> entries;
+    const std::string json = StoreAppDescriptionJson(description);
+    entries.push_back({ "deki-app.json", std::vector<uint8_t>(json.begin(), json.end()) });
+
+    ZipEntry game{ "DekiGame", {}, 0100755 };
+    if (!ReadWholeFile(appDir / "DekiGame", game.data))
+    {
+        error = "cannot read " + (appDir / "DekiGame").string();
+        return false;
+    }
+    entries.push_back(std::move(game));
+    ZipEntry picture{ "icon.png", {} };
+    if (!ReadWholeFile(icon, picture.data))
+    {
+        error = "cannot read " + icon.string();
+        return false;
+    }
+    entries.push_back(std::move(picture));
+
+    std::error_code ec;
+    for (const fs::path& file : AppFilesUnder(appDir / "flash", ec))
+    {
+        const std::u8string name = file.generic_u8string();
+        ZipEntry entry{ "flash/" + std::string(name.begin(), name.end()), {} };
+        if (!ReadWholeFile(appDir / "flash" / file, entry.data))
+        {
+            error = "cannot read " + (appDir / "flash" / file).string();
+            return false;
+        }
+        entries.push_back(std::move(entry));
+    }
+    if (ec)
+    {
+        error = "cannot list " + (appDir / "flash").string() + ": " + ec.message();
+        return false;
+    }
+
+    // A zip without its 64-bit extension: under 4 GiB and 65,535 files, far
+    // more than the store takes.
+    uint64_t total = 0;
+    for (const ZipEntry& entry : entries)
+    {
+        total += entry.data.size() + 2 * entry.name.size() + 76;
+    }
+    if (entries.size() >= 0xFFFF || total >= 0xFFFFFFFFull)
+    {
+        error = "the app is too large for one zip";
+        return false;
+    }
+    const std::vector<uint8_t> zip = StoredZip(entries);
+    fs::create_directories(zipPath.parent_path(), ec);
+    std::ofstream out(zipPath, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
+    if (!out)
+    {
+        error = "cannot write " + zipPath.string();
+        return false;
+    }
     return true;
 }
 

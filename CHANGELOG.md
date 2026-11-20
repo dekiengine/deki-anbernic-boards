@@ -6,6 +6,13 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **A zip for the Deki store.** With an app ID in the platform's new Store
+  section (and a version and version code), each build also makes
+  `store/<App>.zip`: the game, its data, its picture and `deki-app.json`,
+  which says what the app is, the model it is for, what a device needs (from
+  the packages built) and the screen it is laid out for. No launch script: the
+  store app on the handheld writes its own. Files are stored, not
+  compressed, so the store app unpacks them by copying.
 - **Sound.** `AnbernicAudioSetup`, in the RG40XX H boot scene, plays
   deki-audio's mixer on the handheld's speaker and headphones (ALSA card 0,
   device 0, 48 kHz stereo), through the kernel's sound device: the game is a

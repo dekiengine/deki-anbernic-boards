@@ -106,4 +106,55 @@ bool InstallStockApp(const std::filesystem::path& appsDir, const std::filesystem
                      const std::function<void(float, const std::string&)>& onProgress, const std::atomic<bool>* cancel,
                      std::string& error);
 
+// ----------------------------------------------------------------------------
+// The app as the Deki store takes it
+//
+// One zip, with no launch script (the store app on the handheld writes its
+// own):
+//
+//   deki-app.json   what the store reads to know the app (below)
+//   DekiGame        the game
+//   icon.png        the Apps list's picture
+//   flash/          the boot payload and assets
+//
+// The files are stored, not compressed: an app is a few MB, and the store app
+// unpacks it with nothing but copying.
+// ----------------------------------------------------------------------------
+
+/// What deki-app.json says about an app.
+struct StoreAppDescription
+{
+    std::string id;                  // the app id, as the store takes it (IsStoreAppId)
+    std::string name;                // the project's name
+    std::string version;             // the version people read (IsStoreAppVersion)
+    int versionCode = 0;             // the version's number, higher for each new one
+    std::string target;              // the store's name of the system, such as "anbernic-rg40xxh"
+    std::vector<std::string> needs;  // what a device must have, from the packages built
+    int screenWidth = 0;             // the smallest screen it is laid out for
+    int screenHeight = 0;
+};
+
+/// Whether `id` is an app id the store takes: two or more parts joined by
+/// dots, each of lowercase letters, digits, '-' and '_', starting and ending
+/// with a letter or digit; 64 characters at most.
+bool IsStoreAppId(const std::string& id);
+
+/// Whether `version` is a version the store takes: a letter or digit, then up
+/// to 31 letters, digits and . + -.
+bool IsStoreAppVersion(const std::string& version);
+
+/// Whether `need` names what a board has as the store's device list does:
+/// lowercase letters, digits and '-', 32 at most.
+bool IsStoreNeedName(const std::string& need);
+
+/// deki-app.json for `description`.
+std::string StoreAppDescriptionJson(const StoreAppDescription& description);
+
+/// Writes the store's zip of the app folder `appDir` (as AssembleStockApp made
+/// it; its marker is left out), with `icon` as icon.png and `description` as
+/// deki-app.json. False, with `error` set, when a file cannot be read or the
+/// zip cannot be written.
+bool WriteStoreZip(const std::filesystem::path& appDir, const std::filesystem::path& icon,
+                   const StoreAppDescription& description, const std::filesystem::path& zipPath, std::string& error);
+
 }  // namespace DekiEditor

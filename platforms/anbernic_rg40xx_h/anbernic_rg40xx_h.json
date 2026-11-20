@@ -11,6 +11,7 @@
   "frameworkOptions": {
     "cpuFlags": "-mcpu=cortex-a53",
     "static": true,
+    "storeTarget": "anbernic-rg40xxh",
     "toolchainPrefix": "aarch64-none-linux-gnu-"
   },
   "id": "anbernic_rg40xx_h",

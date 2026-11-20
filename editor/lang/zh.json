@@ -19,5 +19,10 @@
     "Card Folder": "存储卡文件夹",
     "With an address, Install offers the handheld over Wi-Fi beside its SD card. It logs in with this computer's SSH key; the package README says how to add it.": "填写地址后，安装目标中会在 SD 卡旁出现通过 Wi-Fi 连接的掌机。它使用这台电脑的 SSH 密钥登录；添加密钥的方法见包的 README。",
     "Display": "显示屏",
-    "Resolution": "分辨率"
+    "Resolution": "分辨率",
+    "Store": "商店",
+    "App ID": "应用 ID",
+    "Version": "版本",
+    "Version Code": "版本号",
+    "With an app ID, each build also makes a zip for the Deki store. Raise the version code for every version you send.": "填写应用 ID 后，每次构建都会同时生成一个用于 Deki 商店的 zip。每发送一个新版本，请把版本号调高。"
 }

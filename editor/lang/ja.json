@@ -19,5 +19,10 @@
     "Card Folder": "カードのフォルダー",
     "With an address, Install offers the handheld over Wi-Fi beside its SD card. It logs in with this computer's SSH key; the package README says how to add it.": "アドレスを入れると、インストール先に SD カードと並んで Wi-Fi 経由の携帯機が出ます。このコンピューターの SSH 鍵でログインします。鍵の追加方法はパッケージの README にあります。",
     "Display": "ディスプレイ",
-    "Resolution": "解像度"
+    "Resolution": "解像度",
+    "Store": "ストア",
+    "App ID": "アプリ ID",
+    "Version": "バージョン",
+    "Version Code": "バージョンコード",
+    "With an app ID, each build also makes a zip for the Deki store. Raise the version code for every version you send.": "アプリ ID を入れると、ビルドのたびに Deki ストア用の zip も作ります。送るバージョンごとにバージョンコードを上げてください。"
 }

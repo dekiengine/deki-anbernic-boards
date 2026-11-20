@@ -13,6 +13,8 @@
 #include "editor/AnbernicBuilder.h"
 #include "editor/StockApp.h"
 
+#include <nlohmann/json.hpp>
+
 #include <deki-editor/build/BuilderDispatch.h>
 #include <deki-editor/build/PlatformConfig.h>
 
@@ -202,7 +204,7 @@ TEST(AnbernicBuilder, ThePlatformIsDescribedFromItsOptions)
 {
     AnbernicBuilder builder;
     const auto rows = builder.DescribePlatform(Rg40xxH());
-    ASSERT_EQ(rows.size(), 5u);
+    ASSERT_EQ(rows.size(), 6u);
     EXPECT_EQ(rows[0].first, "Toolchain");
     EXPECT_EQ(rows[0].second, std::string("aarch64-none-linux-gnu- (Arm GNU ") + kAnbernicCompilerVersion + ")");
     EXPECT_EQ(rows[1].first, "CPU");
@@ -213,7 +215,37 @@ TEST(AnbernicBuilder, ThePlatformIsDescribedFromItsOptions)
     EXPECT_EQ(rows[3].second, "App in Roms/APPS (stock firmware)");
     EXPECT_EQ(rows[4].first, "Install over Wi-Fi");
     EXPECT_EQ(rows[4].second, "off") << "the shipped platform has no address";
+    EXPECT_EQ(rows[5].first, "Deki store");
+    EXPECT_EQ(rows[5].second, "off") << "the shipped platform has no app id";
     EXPECT_TRUE(Contains(builder.GetDescription(), "stock firmware"));
+}
+
+TEST(AnbernicBuilder, TheStoreSettingsAreChecked)
+{
+    AnbernicBuilder builder;
+    PlatformConfig good = Rg40xxH();
+    good.SetOption("appId", "com.example.game");
+    good.SetOption("appVersion", "1.2.0");
+    good.SetOption("appVersionCode", "3");
+    EXPECT_TRUE(builder.ValidatePlatform(good).empty());
+    const auto rows = builder.DescribePlatform(good);
+    EXPECT_EQ(rows.back().second, "com.example.game 1.2.0");
+
+    for (const auto& [key, bad] : std::vector<std::pair<std::string, std::string>>{ { "appId", "Com.Example.Game" },
+                                                                                    { "appId", "nodots" },
+                                                                                    { "appId", "com..game" },
+                                                                                    { "appId", "com.game-" },
+                                                                                    { "appVersion", "1.0 beta" },
+                                                                                    { "appVersion", "-1" },
+                                                                                    { "appVersionCode", "0" },
+                                                                                    { "appVersionCode", "2000000001" },
+                                                                                    { "appVersionCode", "1.5" },
+                                                                                    { "appVersionCode", "x" } })
+    {
+        PlatformConfig c = good;
+        c.SetOption(key, bad);
+        EXPECT_FALSE(builder.ValidatePlatform(c).empty()) << key << " " << bad;
+    }
 }
 
 TEST(AnbernicBuilder, AnAddressOffersTheHandheldOverWiFi)
@@ -558,6 +590,147 @@ TEST(StockApp, PackingWithoutAPayloadSaysSo)
     std::string error;
     EXPECT_FALSE(AssembleStockApp(sources, dir.Path() / "APPS", error));
     EXPECT_TRUE(Contains(error, "boot payload")) << error;
+}
+
+// --- The app as the Deki store takes it ---
+
+namespace
+{
+uint32_t Le16(const std::string& s, size_t at)
+{
+    return static_cast<uint8_t>(s[at]) | (static_cast<uint8_t>(s[at + 1]) << 8);
+}
+
+uint32_t Le32(const std::string& s, size_t at)
+{
+    return Le16(s, at) | (Le16(s, at + 2) << 16);
+}
+
+// A zip's files as its central directory lists them: name, Unix mode,
+// method, and the bytes its local header points at.
+struct ZipFile
+{
+    std::string name;
+    uint32_t mode = 0;
+    uint32_t method = 0;
+    std::string data;
+};
+
+std::vector<ZipFile> ReadZip(const std::string& zip)
+{
+    std::vector<ZipFile> files;
+    const size_t end = zip.size() - 22;
+    if (zip.size() < 22 || Le32(zip, end) != 0x06054b50)
+    {
+        return files;
+    }
+    size_t at = Le32(zip, end + 16);
+    for (uint32_t n = 0; n < Le16(zip, end + 10); ++n)
+    {
+        EXPECT_EQ(Le32(zip, at), 0x02014b50u);
+        ZipFile f;
+        f.method = Le16(zip, at + 10);
+        const uint32_t size = Le32(zip, at + 24);
+        const uint32_t nameLength = Le16(zip, at + 28);
+        f.mode = Le32(zip, at + 38) >> 16;
+        const uint32_t local = Le32(zip, at + 42);
+        f.name = zip.substr(at + 46, nameLength);
+        EXPECT_EQ(Le32(zip, local), 0x04034b50u);
+        f.data = zip.substr(local + 30 + Le16(zip, local + 26) + Le16(zip, local + 28), size);
+        files.push_back(f);
+        at += 46 + nameLength + Le16(zip, at + 30) + Le16(zip, at + 32);
+    }
+    return files;
+}
+
+StoreAppDescription Described()
+{
+    StoreAppDescription d;
+    d.id = "com.example.game";
+    d.name = "My Game";
+    d.version = "1.2.0";
+    d.versionCode = 3;
+    d.target = "anbernic-rg40xxh";
+    d.needs = { "wifi" };
+    d.screenWidth = 640;
+    d.screenHeight = 480;
+    return d;
+}
+}  // namespace
+
+TEST(StoreZip, TheZipHoldsTheAppWithoutAScript)
+{
+    TempDir dir;
+    const fs::path apps = MakeApp(dir.Path(), "My_Game");
+    std::string error;
+    const fs::path zip = dir.Path() / "store" / "My_Game.zip";
+    ASSERT_TRUE(WriteStoreZip(apps / "My_Game", dir.Path() / "src" / "icon.png", Described(), zip, error)) << error;
+
+    const auto files = ReadZip(Read(zip));
+    std::vector<std::string> names;
+    for (const auto& f : files)
+    {
+        names.push_back(f.name);
+        EXPECT_EQ(f.method, 0u) << f.name << " is stored as it is";
+    }
+    EXPECT_EQ(names, (std::vector<std::string>{ "deki-app.json", "DekiGame", "icon.png", "flash/assets/a.bin",
+                                                "flash/project_data.bin" }));
+    EXPECT_EQ(files[1].data, "\x7f"
+                             "ELF game");
+    EXPECT_EQ(files[1].mode, 0100755u) << "the game stays executable";
+    EXPECT_EQ(files[2].mode, 0100644u);
+    EXPECT_EQ(files[2].data, "png");
+    EXPECT_EQ(files[4].data, "settings");
+
+    const auto json = nlohmann::json::parse(files[0].data);
+    EXPECT_EQ(json["format"], 1);
+    EXPECT_EQ(json["id"], "com.example.game");
+    EXPECT_EQ(json["name"], "My Game");
+    EXPECT_EQ(json["version"], "1.2.0");
+    EXPECT_EQ(json["versionCode"], 3);
+    EXPECT_EQ(json["target"], "anbernic-rg40xxh");
+    EXPECT_EQ(json["system"]["name"], "anbernic");
+    EXPECT_EQ(json["needs"], nlohmann::json::array({ "wifi" }));
+    EXPECT_EQ(json["minScreen"], "640x480");
+
+    // The same app makes the same zip.
+    const fs::path again = dir.Path() / "again.zip";
+    ASSERT_TRUE(WriteStoreZip(apps / "My_Game", dir.Path() / "src" / "icon.png", Described(), again, error));
+    EXPECT_EQ(Read(zip), Read(again));
+}
+
+TEST(StoreZip, AMissingGameSaysSo)
+{
+    TempDir dir;
+    std::string error;
+    EXPECT_FALSE(
+        WriteStoreZip(dir.Path() / "nothing", dir.Path() / "icon.png", Described(), dir.Path() / "a.zip", error));
+    EXPECT_TRUE(Contains(error, "DekiGame")) << error;
+}
+
+TEST(StoreZip, IdsVersionsAndNeedsAreTheStores)
+{
+    for (const char* id : { "com.example.game", "a.b", "io.github.someone.app", "x1.y_2.z-3" })
+    {
+        EXPECT_TRUE(IsStoreAppId(id)) << id;
+    }
+    for (const char* id : { "", "nodots", "Com.Example", "com..game", ".com.game", "com.game.", "com.-game",
+                            "com.game_", "com.ga me", "com.game\n" })
+    {
+        EXPECT_FALSE(IsStoreAppId(id)) << id;
+    }
+    EXPECT_FALSE(IsStoreAppId("a." + std::string(63, 'b')));
+    EXPECT_TRUE(IsStoreAppVersion("1.2.0+build-3"));
+    for (const char* version : { "", "-1", "1.0 beta", "<1>" })
+    {
+        EXPECT_FALSE(IsStoreAppVersion(version)) << version;
+    }
+    EXPECT_FALSE(IsStoreAppVersion(std::string(33, '1')));
+    EXPECT_TRUE(IsStoreNeedName("external-storage"));
+    for (const char* need : { "", "GPS", "gps_l1", "wi fi" })
+    {
+        EXPECT_FALSE(IsStoreNeedName(need)) << need;
+    }
 }
 
 // --- Finding cards, installing ---
