@@ -10,7 +10,7 @@
   "framework": "anbernic",
   "frameworkOptions": {
     "cpuFlags": "-mcpu=cortex-a53",
-    "static": true,
+    "static": false,
     "storeTarget": "anbernic-rg40xxh",
     "toolchainPrefix": "aarch64-none-linux-gnu-"
   },
@@ -23,6 +23,7 @@
     "posix-process",
     "filesystem",
     "threads",
+    "opengl",
     "anbernic"
   ],
   "requiresPackages": [

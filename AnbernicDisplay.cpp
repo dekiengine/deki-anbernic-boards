@@ -57,7 +57,7 @@ bool AnbernicDisplay::Initialize(int32_t width, int32_t height)
         DEKI_LOG_ERROR("AnbernicDisplay: cannot open /dev/fb0");
         return false;
     }
-    if (!SetMode())
+    if (!m_Mode.Set(m_Fd, m_WantWidth, m_WantHeight, "AnbernicDisplay"))
     {
         Shutdown();
         return false;
@@ -115,60 +115,6 @@ bool AnbernicDisplay::Initialize(int32_t width, int32_t height)
         m_Scale > 0 ? m_Scale : std::max<int32_t>(1, std::min(m_PanelWidth / width, m_PanelHeight / height));
     DEKI_LOG_INFO("AnbernicDisplay: rows widened %dx with %s", static_cast<int>(scale),
                   WidensWithNeon(m_Format, scale) ? "NEON" : "plain C++ (NEON covers ARGB8888 at 1x and 2x)");
-    return true;
-}
-
-bool AnbernicDisplay::SetMode()
-{
-    static_assert(sizeof(fb_var_screeninfo) <= sizeof(m_SavedMode), "m_SavedMode holds a fb_var_screeninfo");
-    fb_var_screeninfo var{};
-    fb_fix_screeninfo fix{};
-    if (ioctl(m_Fd, FBIOGET_VSCREENINFO, &var) != 0 || ioctl(m_Fd, FBIOGET_FSCREENINFO, &fix) != 0)
-    {
-        DEKI_LOG_ERROR("AnbernicDisplay: cannot read the framebuffer's mode");
-        return false;
-    }
-    std::memcpy(m_SavedMode, &var, sizeof(var));
-    m_ModeSaved = true;
-    DEKI_LOG_INFO("AnbernicDisplay: %.16s found at %ux%u (virtual %ux%u), %u bits per pixel, %u bytes a row, %u bytes "
-                  "of memory",
-                  fix.id, var.xres, var.yres, var.xres_virtual, var.yres_virtual, var.bits_per_pixel, fix.line_length,
-                  fix.smem_len);
-
-    // The panel's size, ARGB8888, and two pages to flip between.
-    fb_var_screeninfo want = var;
-    want.xres = static_cast<uint32_t>(m_WantWidth);
-    want.yres = static_cast<uint32_t>(m_WantHeight);
-    want.xres_virtual = want.xres;
-    want.yres_virtual = want.yres * 2;
-    want.xoffset = 0;
-    want.yoffset = 0;
-    want.bits_per_pixel = 32;
-    want.transp = { 24, 8, 0 };
-    want.red = { 16, 8, 0 };
-    want.green = { 8, 8, 0 };
-    want.blue = { 0, 8, 0 };
-    want.activate = FB_ACTIVATE_NOW;
-    if (ioctl(m_Fd, FBIOPUT_VSCREENINFO, &want) != 0)
-    {
-        // One page, if the driver has no memory for two.
-        want.yres_virtual = want.yres;
-        ioctl(m_Fd, FBIOPUT_VSCREENINFO, &want);
-    }
-    ioctl(m_Fd, FBIOBLANK, FB_BLANK_UNBLANK);
-
-    if (ioctl(m_Fd, FBIOGET_VSCREENINFO, &var) != 0)
-    {
-        DEKI_LOG_ERROR("AnbernicDisplay: cannot read the framebuffer's mode");
-        return false;
-    }
-    DEKI_LOG_INFO("AnbernicDisplay: set to %ux%u (virtual %ux%u), %u bits per pixel, red at bit %u", var.xres, var.yres,
-                  var.xres_virtual, var.yres_virtual, var.bits_per_pixel, var.red.offset);
-    if (var.bits_per_pixel != 32 || var.xres == 0 || var.yres == 0)
-    {
-        DEKI_LOG_ERROR("AnbernicDisplay: the framebuffer stays at %u bits per pixel; it needs 32", var.bits_per_pixel);
-        return false;
-    }
     return true;
 }
 
@@ -246,15 +192,7 @@ void AnbernicDisplay::Shutdown()
         munmap(m_Map, m_MapSize);
         m_Map = nullptr;
     }
-    if (m_Fd >= 0 && m_ModeSaved)
-    {
-        // The firmware's own mode, which its menu draws in.
-        fb_var_screeninfo saved{};
-        std::memcpy(&saved, m_SavedMode, sizeof(saved));
-        saved.activate = FB_ACTIVATE_NOW;
-        ioctl(m_Fd, FBIOPUT_VSCREENINFO, &saved);
-        m_ModeSaved = false;
-    }
+    m_Mode.Restore(m_Fd);
     if (m_Fd >= 0)
     {
         close(m_Fd);

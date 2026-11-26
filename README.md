@@ -4,7 +4,7 @@ Build target for the Anbernic RG40XX H. Install the package, pick **Anbernic RG4
 
 | Target | Handheld | Screen | Input |
 | --- | --- | --- | --- |
-| `anbernic_rg40xx_h` | Anbernic RG40XX H | 640x480 ARGB8888, the panel's own size, through the Linux framebuffer | The buttons, the d-pad and the left stick as keys, and both sticks as sticks, through `deki-input` |
+| `anbernic_rg40xx_h` | Anbernic RG40XX H | 640x480, the panel's own size, drawn by its GPU (OpenGL ES 3) | The buttons, the d-pad and the left stick as keys, and both sticks as sticks, through `deki-input` |
 
 The RG40XX H was provided by Anbernic. It has an Allwinner H700 (four Cortex-A53 cores) and 1 GB of memory, and its stock firmware is a 64-bit Linux. Other Anbernic handhelds with the same chip (RG35XX H, RG35XX Plus, RG40XX V, RG CubeXX and others) run the same firmware and are expected to follow as targets in this package.
 
@@ -34,7 +34,8 @@ The editor installs only the first; install the others yourself and restart the 
 
 The game builds like the desktop build, as one executable, then cross-compiled:
 
-- The toolchain file (`generated/build/anbernic_rg40xx_h/toolchain.cmake`) comes from the platform's `frameworkOptions`: `toolchainPrefix` (the compiler), `cpuFlags` (Cortex-A53) and `static`. The game is linked statically, so it does not depend on the libraries of the handheld's system.
+- The toolchain file (`generated/build/anbernic_rg40xx_h/toolchain.cmake`) comes from the platform's `frameworkOptions`: `toolchainPrefix` (the compiler), `cpuFlags` (Cortex-A53) and `static`.
+- The game shares the C library, so it can load the handheld's GPU driver, and carries its own: the toolchain's glibc goes in `runtime/` beside it (2.6 MB), and `DekiGame` is a small static starter that runs the game through that library's loader. So the game does not depend on the C library of the handheld's system, whatever version it is. With `static` on, the game is one static program instead, and draws on the CPU only (the platform must then not provide `opengl`).
 - Only the packages the game uses and the platform can build are compiled, so nothing written for SDL3, ESP32 or Bluetooth reaches the ARM compiler.
 - The platform's `cxxFlags` (`-O3`) are the optimisation, for the engine and the game alike; `linkFlags` has `-s`, which strips the symbols.
 - Logging follows the Build panel's logging options.
@@ -44,7 +45,8 @@ The app is then in `generated/build/anbernic_rg40xx_h/APPS/`, named after the pr
 | File | What it is |
 | --- | --- |
 | `<Name>.sh` | What the Apps list shows and runs: goes to `<Name>/` and starts the game, its output to `dekigame.out` there |
-| `<Name>/DekiGame` | The game, a static AArch64 Linux executable |
+| `<Name>/DekiGame` | The starter, a static AArch64 Linux executable that runs the game |
+| `<Name>/runtime/` | The game itself (`runtime/DekiGame`) and the C library it was built with |
 | `<Name>/flash/` | The game's data: the project settings, the boot scene and the assets (`F:/` on the handheld) |
 | `<Name>/.deki-app` | Says the editor made this folder, so a later Install may replace it |
 | `Imgs/<Name>.png` | The Apps list's picture, the Deki cat, 240x180 like the stock apps' |
@@ -88,7 +90,9 @@ where `<your key>` is the one line in `~/.ssh/id_ed25519.pub` (or `id_rsa.pub`; 
 
 Boot order, as the boot scene lists it:
 
-1. Display: `AnbernicDisplaySetup` opens `/dev/fb0`, sets it to the panel's size (640x480) in ARGB8888 with two pages, and scales the game's screen by whole pixels to fill it. Frames are presented on their own thread, in step with the panel's refresh. The game draws into three buffers the display lends it, so a frame is handed to that thread without a copy. When the game quits, the framebuffer goes back to the mode the firmware had. The log says what it found and what it set.
+1. Display: `AnbernicDisplaySetup` opens `/dev/fb0`, sets it to the panel's size (640x480) in ARGB8888 with two pages, and scales the game's screen by whole pixels to fill it. When the game quits, the framebuffer goes back to the mode the firmware had. The log says what it found and what it set.
+   - **On the GPU** (Use GPU, on by default): the handheld's Mali-G31 builds each frame through OpenGL ES 3 (deki-rendering's `GLPresenter`): sprites, text and shapes, deki-3d's meshes, the 2D light and the scene's screen effect, then shows it with a swap that waits for the panel's refresh. The driver is the stock firmware's `/usr/lib/libmali.so`; the log names the GPU it found.
+   - **On the CPU**, when Use GPU is off or the GPU does not come up: frames are drawn by the CPU and presented on their own thread, in step with the panel's refresh. The game draws into three buffers the display lends it, so a frame is handed to that thread without a copy.
 2. Input: `AnbernicInputSetup` reads the buttons from the device the firmware names `ANBERNIC-keys` and sends them as keys: the d-pad and the left stick as the arrows, A and Start as Enter, B as Esc, X as Space, Y as Tab, Select as Backspace, L1/R1 as Q/E, L2/R2 as Z/C. **Menu** quits the game, back to the firmware's menu. Both sticks are also read as sticks (`DekiInput::GetStick`), from -1 to 1 over each axis' own range.
 3. Sound: `AnbernicAudioSetup` plays deki-audio's sound on the H700's own codec (ALSA card 0, device 0) at 48 kHz stereo, written straight to the kernel's sound device. It starts at the volume the stock launcher has (0 to 10), and the volume buttons change it in the game and for the launcher too, which shows the new level after the game. Without deki-audio in the project there is no sound and the game starts as usual.
 

@@ -4,6 +4,9 @@
   "description": "Build targets for Anbernic handhelds: RG40XX H",
   "minEngine": "0.40.0",
   "buildDefine": "DEKI_PACKAGE_ANBERNIC",
+  "capabilityDefines": [
+    "opengl"
+  ],
   "platformRequires": [
     "anbernic"
   ],

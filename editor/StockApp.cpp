@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 
@@ -192,7 +193,28 @@ bool AssembleStockApp(const StockAppSources& sources, const fs::path& appsRoot, 
         return false;
     }
 
-    fs::copy_file(sources.executable, app / "DekiGame", fs::copy_options::overwrite_existing, ec);
+    if (sources.runtime.empty())
+    {
+        fs::copy_file(sources.executable, app / "DekiGame", fs::copy_options::overwrite_existing, ec);
+    }
+    else
+    {
+        // The starter runs runtime/DekiGame through the C library beside it.
+        if (!fs::is_regular_file(sources.launcher, ec) || !fs::is_directory(sources.runtime, ec))
+        {
+            error = "the game's starter or C library was not packed (" + sources.runtime.string() + ")";
+            return false;
+        }
+        fs::copy_file(sources.launcher, app / "DekiGame", fs::copy_options::overwrite_existing, ec);
+        if (!ec)
+        {
+            fs::copy(sources.runtime, app / "runtime", fs::copy_options::recursive, ec);
+        }
+        if (!ec)
+        {
+            fs::copy_file(sources.executable, app / "runtime" / "DekiGame", fs::copy_options::overwrite_existing, ec);
+        }
+    }
     if (!ec)
     {
         fs::copy(sources.payload, app / "flash", fs::copy_options::recursive, ec);
@@ -786,22 +808,33 @@ bool WriteStoreZip(const fs::path& appDir, const fs::path& icon, const StoreAppD
     }
     entries.push_back(std::move(picture));
 
+    // flash/, and runtime/ when the game has one: its loader and the game
+    // itself are run, so they keep their execute bits.
     std::error_code ec;
-    for (const fs::path& file : AppFilesUnder(appDir / "flash", ec))
+    for (const char* folder : { "flash", "runtime" })
     {
-        const std::u8string name = file.generic_u8string();
-        ZipEntry entry{ "flash/" + std::string(name.begin(), name.end()), {} };
-        if (!ReadWholeFile(appDir / "flash" / file, entry.data))
+        const bool run = std::strcmp(folder, "runtime") == 0;
+        if (run && !fs::is_directory(appDir / folder, ec))
         {
-            error = "cannot read " + (appDir / "flash" / file).string();
+            continue;
+        }
+        for (const fs::path& file : AppFilesUnder(appDir / folder, ec))
+        {
+            const std::u8string name = file.generic_u8string();
+            ZipEntry entry{ std::string(folder) + "/" + std::string(name.begin(), name.end()), {},
+                            run ? 0100755u : 0100644u };
+            if (!ReadWholeFile(appDir / folder / file, entry.data))
+            {
+                error = "cannot read " + (appDir / folder / file).string();
+                return false;
+            }
+            entries.push_back(std::move(entry));
+        }
+        if (ec)
+        {
+            error = "cannot list " + (appDir / folder).string() + ": " + ec.message();
             return false;
         }
-        entries.push_back(std::move(entry));
-    }
-    if (ec)
-    {
-        error = "cannot list " + (appDir / "flash").string() + ": " + ec.message();
-        return false;
     }
 
     // A zip without its 64-bit extension: under 4 GiB and 65,535 files, far

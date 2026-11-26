@@ -19,6 +19,7 @@
 #include <deki/Scene.h>
 #include <deki/SceneSystem.h>
 #include <deki/Time.h>
+#include <deki/providers/IDisplay.h>
 #include <deki/reflection/ComponentRegistry.h>
 #include "AnbernicDisplay.h"
 #include "CameraComponent.h"  // from deki-rendering
@@ -34,7 +35,8 @@ constexpr size_t kItemsShown = 10;
 constexpr size_t kPathsShown = 6;
 constexpr size_t kObjectsShown = 8;
 
-AnbernicDisplay* s_Display = nullptr;
+// The CPU display, whose own thread copies frames to the panel; null on the GPU.
+AnbernicDisplay* s_Copier = nullptr;
 bool s_On = false;
 uint64_t s_WindowStartUs = 0;
 uint64_t s_LastFrameUs = 0;
@@ -103,10 +105,10 @@ void Report(uint64_t windowUs)
                   static_cast<unsigned>(s_Frames), windowUs / 1e6, s_Frames * 1e6 / windowUs,
                   s_FrameUs / frames / 1000.0, s_LongestUs / 1000.0, s_UpdateMs / frames, s_RenderMs / frames,
                   s_PresentMs / frames);
-    if (s_Display)
+    if (s_Copier)
     {
         uint32_t draws = 0;
-        const uint64_t drawUs = s_Display->TakeDrawUs(&draws);
+        const uint64_t drawUs = s_Copier->TakeDrawUs(&draws);
         DEKI_LOG_INFO("Profile: the display's thread copied %u frames to the panel, %.2f ms each", draws,
                       draws > 0 ? drawUs / 1000.0 / draws : 0.0);
     }
@@ -150,9 +152,9 @@ bool ProfileRequested()
     return access("profile", F_OK) == 0;
 }
 
-void StartProfile(AnbernicDisplay* display)
+void StartProfile(Deki::IDisplay* display, AnbernicDisplay* copier)
 {
-    s_Display = display;
+    s_Copier = copier;
     s_On = true;
     char words[64] = {};
     if (std::FILE* f = std::fopen("profile", "rb"))
@@ -257,7 +259,7 @@ bool ProfileRequested()
 {
     return false;
 }
-void StartProfile(AnbernicDisplay*)
+void StartProfile(Deki::IDisplay*, AnbernicDisplay*)
 {
 }
 bool Profiling()

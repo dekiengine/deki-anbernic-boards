@@ -16,6 +16,10 @@
 //   - only the packages active for the platform are compiled, so nothing
 //     written for SDL3, ESP-IDF or Bluetooth reaches the ARM compiler
 //   - the platform's cxxFlags are the optimisation, for the engine and the game
+//   - without "static", the C library stays shared, so the game can load the
+//     GPU's driver: the toolchain's C library ships beside it in runtime/,
+//     and a static starter (resources/launcher) runs it through that
+//     library's loader, whatever C library the firmware has
 // then packed as a stock firmware app (StockApp.h) in <build>/APPS/.
 //
 // Deploy ("Install") copies it to Roms/APPS/ on an Anbernic SD card in a
@@ -110,6 +114,16 @@ public:
     /// Where the installed cross compiler's bin/ folder is.
     static std::string CompilerBinDir();
 
+    /// The files of the toolchain's C library that a game linked to it ships
+    /// in runtime/, the loader first.
+    static const std::vector<std::string>& RuntimeLibraryNames();
+
+    /// Where the C library file `name` is in the toolchain whose bin/ folder
+    /// is `compilerBin` and whose tools start with `prefix`; empty when it is
+    /// not there.
+    static std::filesystem::path FindRuntimeLibrary(const std::string& compilerBin, const std::string& prefix,
+                                                    const std::string& name);
+
 private:
     AnbernicHostTools m_HostTools;
 
@@ -121,6 +135,12 @@ private:
                          BuildProgressCallback progress);
 
     bool CompilerInstalled() const;
+    // For a game linked to the shared C library: <buildDir>/runtime/ with the
+    // toolchain's C library, stripped, and <buildDir>/launcher/DekiGame, the
+    // static starter built from the package's resources/launcher. False, with
+    // `error` set, when a file is missing or a tool fails.
+    bool PackRuntime(const std::string& buildDir, const std::string& packageDir, const BuildOutputCallback& out,
+                     std::string& error);
     // Runs `command` in `workDir`, its output to `out`. The exit code.
     int Run(const std::string& command, const std::string& workDir, const BuildOutputCallback& out);
     void Fail(const std::string& error, const BuildOutputCallback& out, const BuildProgressCallback& progress);

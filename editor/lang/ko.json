@@ -8,7 +8,7 @@
     "Anbernic Input Setup": "Anbernic 입력 설정",
     "Panel Height": "패널 높이",
     "Panel Width": "패널 너비",
-    "Panel pixels per screen pixel. 0 scales as large as fits.": "화면 픽셀 하나당 패널 픽셀 수입니다. 0이면 들어가는 만큼 최대로 확대합니다.",
+    "Panel pixels per screen pixel. 0 scales as large as fits. On the GPU the game is always as large as fits.": "화면 픽셀 하나당 패널 픽셀 수입니다. 0이면 들어가는 만큼 최대로 확대합니다. GPU에서는 항상 들어가는 만큼 최대로 확대합니다.",
     "Scale": "배율",
     "Shows the game on an Anbernic handheld's screen.": "Anbernic 휴대용 게임기의 화면에 게임을 표시합니다.",
     "The panel's height in pixels. The RG40XX H's is 480.": "패널의 높이(픽셀)입니다. RG40XX H는 480입니다.",
@@ -24,5 +24,9 @@
     "App ID": "앱 ID",
     "Version": "버전",
     "Version Code": "버전 코드",
-    "With an app ID, each build also makes a zip for the Deki store. Raise the version code for every version you send.": "앱 ID를 넣으면 빌드할 때마다 Deki 스토어용 zip도 만듭니다. 보내는 버전마다 버전 코드를 올려 주세요."
+    "With an app ID, each build also makes a zip for the Deki store. Raise the version code for every version you send.": "앱 ID를 넣으면 빌드할 때마다 Deki 스토어용 zip도 만듭니다. 보내는 버전마다 버전 코드를 올려 주세요.",
+    "Build and show each frame on the GPU, where the platform has OpenGL: 3D, lights and screen effects then cost the CPU nothing. Off, or when the GPU does not come up, the CPU draws every frame.": "플랫폼에 OpenGL이 있으면 각 프레임을 GPU에서 만들고 표시합니다. 3D, 조명, 화면 효과에 CPU를 쓰지 않습니다. 끄거나 GPU가 켜지지 않으면 CPU가 모든 프레임을 그립니다.",
+    "On the GPU, draw the 2D there too: sprites, text and shapes go straight into the frame. Off, the CPU draws the 2D and the GPU only puts it on screen.": "GPU를 쓸 때 2D도 GPU에서 그립니다. 스프라이트, 텍스트, 도형이 프레임에 바로 들어갑니다. 끄면 CPU가 2D를 그리고 GPU는 화면에 띄우기만 합니다.",
+    "Use GPU": "GPU 사용",
+    "Draw 2D On GPU": "GPU에서 2D 그리기"
 }

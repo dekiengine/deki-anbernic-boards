@@ -216,6 +216,35 @@ std::string AnbernicBuilder::CompilerBinDir()
     return AnbernicCMakePath(EditorPaths::GetToolchainsDir()) + "/" + kAnbernicCompilerInstallPath + "/bin";
 }
 
+const std::vector<std::string>& AnbernicBuilder::RuntimeLibraryNames()
+{
+    // The loader, the C library, and the parts of it that older programs (the
+    // GPU's driver) still link by their own names. All from one glibc: the
+    // loader refuses parts of another.
+    static const std::vector<std::string> kNames = { "ld-linux-aarch64.so.1", "libc.so.6",       "libm.so.6",
+                                                     "libdl.so.2",            "libpthread.so.0", "librt.so.1" };
+    return kNames;
+}
+
+fs::path AnbernicBuilder::FindRuntimeLibrary(const std::string& compilerBin, const std::string& prefix,
+                                             const std::string& name)
+{
+    // The Arm GNU Toolchain keeps its C library in <triple>/libc: the loader
+    // in lib/, the rest in lib64/.
+    const std::string triple = !prefix.empty() && prefix.back() == '-' ? prefix.substr(0, prefix.size() - 1) : prefix;
+    const fs::path libc = fs::path(compilerBin) / ".." / triple / "libc";
+    std::error_code ec;
+    for (const char* dir : { "lib64", "lib" })
+    {
+        const fs::path candidate = (libc / dir / name).lexically_normal();
+        if (fs::is_regular_file(candidate, ec))
+        {
+            return candidate;
+        }
+    }
+    return {};
+}
+
 std::string AnbernicBuilder::ProjectName(const std::string& projectPath)
 {
     std::ifstream in(fs::path(projectPath) / "deki.json");
@@ -359,6 +388,14 @@ std::vector<std::string> AnbernicBuilder::ValidatePlatform(const PlatformConfig&
     if (config.screenWidth <= 0 || config.screenHeight <= 0)
     {
         problems.push_back("screenWidth and screenHeight must be set: the game renders at that size");
+    }
+
+    // A static game cannot load the GPU's driver: the driver brings the
+    // firmware's C library, and two C libraries in one program break.
+    if (config.OptionBool("static") && config.Capabilities().count("opengl"))
+    {
+        problems.push_back("frameworkOptions.static is on and the platform provides \"opengl\": a static game "
+                           "cannot load the GPU's driver. Turn static off, or take \"opengl\" out of provides");
     }
 
     const std::string host = config.Option("sshHost");
@@ -564,7 +601,8 @@ std::vector<std::pair<std::string, std::string>> AnbernicBuilder::DescribePlatfo
     std::vector<std::pair<std::string, std::string>> rows;
     rows.push_back({ "Toolchain", config.Option("toolchainPrefix") + " (Arm GNU " + kAnbernicCompilerVersion + ")" });
     rows.push_back({ "CPU", config.Option("cpuFlags") });
-    rows.push_back({ "Linking", config.OptionBool("static") ? "static" : "dynamic" });
+    rows.push_back(
+        { "Linking", config.OptionBool("static") ? "static" : "dynamic, with its own C library in runtime/" });
     rows.push_back({ "Output", "App in Roms/APPS (stock firmware)" });
     SshTarget ssh;
     rows.push_back({ "Install over Wi-Fi", SshTargetOf(config, ssh) ? ssh.user + "@" + ssh.host : "off" });
@@ -606,6 +644,14 @@ std::string AnbernicBuilder::ToolchainFileText(const PlatformConfig& config, con
         // The game carries its own C and C++ libraries, so it does not depend
         // on the ones the handheld's firmware has.
         f << "set(CMAKE_EXE_LINKER_FLAGS_INIT \"-static\")\n";
+    }
+    else
+    {
+        // The C library shared, so the game can load the GPU's driver; it
+        // ships beside the game (runtime/), as does a static starter that
+        // runs it through that library's loader. The C++ library stays in
+        // the game.
+        f << "set(CMAKE_EXE_LINKER_FLAGS_INIT \"-static-libstdc++ -static-libgcc\")\n";
     }
     // Programs (the reflection codegen's compiler) come from this machine;
     // libraries and headers only from the cross toolchain.
@@ -752,6 +798,70 @@ int AnbernicBuilder::Run(const std::string& command, const std::string& workDir,
         &m_CancelRequested);
 }
 
+bool AnbernicBuilder::PackRuntime(const std::string& buildDir, const std::string& packageDir,
+                                  const BuildOutputCallback& out, std::string& error)
+{
+    const std::string prefix = m_PlatformConfig.Option("toolchainPrefix");
+    const std::string tools = CompilerBinDir() + "/" + prefix;
+    const fs::path runtime = fs::path(buildDir) / "runtime";
+    const fs::path launcherDir = fs::path(buildDir) / "launcher";
+    std::error_code ec;
+    fs::remove_all(runtime, ec);
+    fs::create_directories(runtime, ec);
+    if (!ec)
+    {
+        fs::create_directories(launcherDir, ec);
+    }
+    if (ec)
+    {
+        error = "cannot create " + runtime.string() + ": " + ec.message();
+        return false;
+    }
+
+    // The C library, stripped: the toolchain's copies keep their debug
+    // information, 13 MB against 2.6 MB.
+    std::string strip = "\"" + tools + "strip" + kAnbernicHostExe + "\" --strip-unneeded";
+    for (const std::string& name : RuntimeLibraryNames())
+    {
+        const fs::path from = FindRuntimeLibrary(CompilerBinDir(), prefix, name);
+        if (from.empty())
+        {
+            error = name + " is not in the Arm GNU Toolchain; install it again from the Build panel";
+            return false;
+        }
+        fs::copy_file(from, runtime / name, fs::copy_options::overwrite_existing, ec);
+        if (ec)
+        {
+            error = "cannot copy " + from.string() + ": " + ec.message();
+            return false;
+        }
+        strip += " \"" + AnbernicCMakePath((runtime / name).string()) + "\"";
+    }
+    if (Run(strip, buildDir, out) != 0)
+    {
+        error = "strip failed on the C library; the lines above say why";
+        return false;
+    }
+
+    // The starter: static, so it runs whatever C library the firmware has.
+    const fs::path source = fs::path(packageDir) / "resources" / "launcher" / "DekiLauncher.cc";
+    if (!fs::is_regular_file(source, ec))
+    {
+        error = source.string() + " is missing; reinstall the deki-anbernic-boards package";
+        return false;
+    }
+    const fs::path launcher = launcherDir / "DekiGame";
+    const std::string compile = "\"" + tools + "g++" + kAnbernicHostExe + "\" -static -Os -s " +
+                                m_PlatformConfig.Option("cpuFlags") + " -o \"" + AnbernicCMakePath(launcher.string()) +
+                                "\" \"" + AnbernicCMakePath(source.string()) + "\"";
+    if (Run(compile, buildDir, out) != 0 || !AnbernicIsArm64Elf(launcher))
+    {
+        error = "the starter (" + source.filename().string() + ") did not build; the lines above say why";
+        return false;
+    }
+    return true;
+}
+
 void AnbernicBuilder::DoBuild(const std::string& projectPath, BuildOutputCallback out, BuildProgressCallback progress)
 {
     Report(BuildState::Building, "Checking the toolchain...", 0.0f, progress);
@@ -823,6 +933,19 @@ void AnbernicBuilder::DoBuild(const std::string& projectPath, BuildOutputCallbac
         }
     }
     StockAppSources sources;
+    if (!m_PlatformConfig.OptionBool("static"))
+    {
+        std::string error;
+        if (packageDir.empty() || !PackRuntime(buildDir, packageDir, out, error))
+        {
+            Fail("Could not pack the game's C library: " +
+                     (packageDir.empty() ? "deki-anbernic-boards is not installed" : error),
+                 out, progress);
+            return;
+        }
+        sources.runtime = fs::path(buildDir) / "runtime";
+        sources.launcher = fs::path(buildDir) / "launcher" / "DekiGame";
+    }
     sources.executable = executable;
     sources.payload = GetBootPayloadDirectory(projectPath);
     sources.icon = fs::path(packageDir) / "resources" / "apps" / "icon.png";

@@ -210,7 +210,7 @@ TEST(AnbernicBuilder, ThePlatformIsDescribedFromItsOptions)
     EXPECT_EQ(rows[1].first, "CPU");
     EXPECT_EQ(rows[1].second, "-mcpu=cortex-a53");
     EXPECT_EQ(rows[2].first, "Linking");
-    EXPECT_EQ(rows[2].second, "static");
+    EXPECT_EQ(rows[2].second, "dynamic, with its own C library in runtime/");
     EXPECT_EQ(rows[3].first, "Output");
     EXPECT_EQ(rows[3].second, "App in Roms/APPS (stock firmware)");
     EXPECT_EQ(rows[4].first, "Install over Wi-Fi");
@@ -291,14 +291,56 @@ TEST(AnbernicBuilder, TheToolchainFileComesFromTheFrameworkOptions)
     const std::string cpu = "-mcpu=cortex-a53";
     EXPECT_TRUE(Contains(text, "set(CMAKE_C_FLAGS_INIT \"" + cpu + "\")\n"));
     EXPECT_TRUE(Contains(text, "set(CMAKE_CXX_FLAGS_INIT \"" + cpu + "\")\n"));
-    EXPECT_TRUE(Contains(text, "set(CMAKE_EXE_LINKER_FLAGS_INIT \"-static\")\n"));
+    // The shipped platform shares the C library, so the game can load the
+    // GPU's driver, and keeps the C++ library in the game.
+    EXPECT_TRUE(Contains(text, "set(CMAKE_EXE_LINKER_FLAGS_INIT \"-static-libstdc++ -static-libgcc\")\n"));
+    EXPECT_FALSE(Contains(text, "\"-static\""));
     EXPECT_TRUE(Contains(text, "set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)\n"));
     // No optimisation here: that is the platform's cxxFlags, once.
     EXPECT_FALSE(Contains(text, "-O"));
 
-    PlatformConfig dynamic = Rg40xxH();
-    dynamic.SetOptionBool("static", false);
-    EXPECT_FALSE(Contains(AnbernicBuilder::ToolchainFileText(dynamic, "/tc/bin"), "-static"));
+    PlatformConfig fullyStatic = Rg40xxH();
+    fullyStatic.SetOptionBool("static", true);
+    EXPECT_TRUE(Contains(AnbernicBuilder::ToolchainFileText(fullyStatic, "/tc/bin"),
+                         "set(CMAKE_EXE_LINKER_FLAGS_INIT \"-static\")\n"));
+}
+
+TEST(AnbernicBuilder, AStaticGameWithOpenGLIsRefused)
+{
+    // A static game cannot load the GPU's driver, which brings the firmware's
+    // own C library.
+    AnbernicBuilder builder;
+    PlatformConfig config = Rg40xxH();
+    ASSERT_TRUE(config.Capabilities().count("opengl")) << "the shipped platform offers the GPU";
+    config.SetOptionBool("static", true);
+    const auto problems = builder.ValidatePlatform(config);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_TRUE(Contains(problems[0], "static")) << problems[0];
+
+    config.provides.erase(std::remove(config.provides.begin(), config.provides.end(), "opengl"),
+                          config.provides.end());
+    EXPECT_TRUE(builder.ValidatePlatform(config).empty()) << "static without the GPU is fine";
+}
+
+TEST(AnbernicBuilder, TheCLibraryIsFoundInTheToolchain)
+{
+    const auto& names = AnbernicBuilder::RuntimeLibraryNames();
+    ASSERT_FALSE(names.empty());
+    EXPECT_EQ(names[0], "ld-linux-aarch64.so.1") << "the loader comes first";
+    EXPECT_NE(std::find(names.begin(), names.end(), "libc.so.6"), names.end());
+
+    // The Arm GNU Toolchain's layout: the loader in libc/lib, the rest in
+    // libc/lib64.
+    TempDir dir;
+    const fs::path libc = dir.Path() / "tc" / "aarch64-none-linux-gnu" / "libc";
+    Write(libc / "lib" / "ld-linux-aarch64.so.1", "loader");
+    Write(libc / "lib64" / "libc.so.6", "libc");
+    fs::create_directories(dir.Path() / "tc" / "bin");
+    const std::string bin = (dir.Path() / "tc" / "bin").string();
+    EXPECT_EQ(Read(AnbernicBuilder::FindRuntimeLibrary(bin, "aarch64-none-linux-gnu-", "ld-linux-aarch64.so.1")),
+              "loader");
+    EXPECT_EQ(Read(AnbernicBuilder::FindRuntimeLibrary(bin, "aarch64-none-linux-gnu-", "libc.so.6")), "libc");
+    EXPECT_TRUE(AnbernicBuilder::FindRuntimeLibrary(bin, "aarch64-none-linux-gnu-", "libm.so.6").empty());
 }
 
 TEST(AnbernicBuilder, ItConfiguresWithNinjaForReleaseAndItsOwnToolchainFile)
@@ -517,6 +559,14 @@ TEST(StockApp, TheShippedIconIsThere)
     EXPECT_TRUE(fs::is_regular_file(kPackage / "resources" / "apps" / "icon.png"));
 }
 
+TEST(StockApp, TheStartersSourceIsThere)
+{
+    // The builder compiles it with each game that shares the C library.
+    const std::string source = Read(kPackage / "resources" / "launcher" / "DekiLauncher.cc");
+    EXPECT_TRUE(Contains(source, "int main("));
+    EXPECT_TRUE(Contains(source, "--library-path"));
+}
+
 namespace
 {
 // A built app as AnbernicBuilder packs it, in <dir>/APPS. The APPS folder.
@@ -697,6 +747,57 @@ TEST(StoreZip, TheZipHoldsTheAppWithoutAScript)
     const fs::path again = dir.Path() / "again.zip";
     ASSERT_TRUE(WriteStoreZip(apps / "My_Game", dir.Path() / "src" / "icon.png", Described(), again, error));
     EXPECT_EQ(Read(zip), Read(again));
+}
+
+TEST(StockApp, AGameSharingTheCLibraryIsStartedFromRuntime)
+{
+    // DekiGame is then the static starter, and runtime/ holds the game with
+    // the C library it was linked to.
+    TempDir dir;
+    Write(dir.Path() / "src" / "DekiGame", "the game");
+    Write(dir.Path() / "src" / "starter", "the starter");
+    Write(dir.Path() / "src" / "runtime" / "ld-linux-aarch64.so.1", "loader");
+    Write(dir.Path() / "src" / "runtime" / "libc.so.6", "libc");
+    Write(dir.Path() / "src" / "flash" / "project_data.bin", "settings");
+    Write(dir.Path() / "src" / "icon.png", "png");
+    StockAppSources sources;
+    sources.executable = dir.Path() / "src" / "DekiGame";
+    sources.launcher = dir.Path() / "src" / "starter";
+    sources.runtime = dir.Path() / "src" / "runtime";
+    sources.payload = dir.Path() / "src" / "flash";
+    sources.icon = dir.Path() / "src" / "icon.png";
+    sources.label = sources.folder = "My_Game";
+    std::string error;
+    ASSERT_TRUE(AssembleStockApp(sources, dir.Path() / "APPS", error)) << error;
+    const fs::path app = dir.Path() / "APPS" / "My_Game";
+    EXPECT_EQ(Read(app / "DekiGame"), "the starter");
+    EXPECT_EQ(Read(app / "runtime" / "DekiGame"), "the game");
+    EXPECT_EQ(Read(app / "runtime" / "ld-linux-aarch64.so.1"), "loader");
+    EXPECT_EQ(Read(app / "runtime" / "libc.so.6"), "libc");
+    EXPECT_TRUE(fs::is_regular_file(app / "flash" / "project_data.bin"));
+
+    // The store's zip carries runtime/ too, the loader and the game runnable.
+    const fs::path zip = dir.Path() / "My_Game.zip";
+    ASSERT_TRUE(WriteStoreZip(app, sources.icon, Described(), zip, error)) << error;
+    std::vector<std::string> runtime;
+    for (const auto& f : ReadZip(Read(zip)))
+    {
+        if (f.name.rfind("runtime/", 0) == 0)
+        {
+            runtime.push_back(f.name);
+            EXPECT_EQ(f.mode, 0100755u) << f.name;
+        }
+        if (f.name == "flash/project_data.bin")
+        {
+            EXPECT_EQ(f.mode, 0100644u);
+        }
+    }
+    EXPECT_EQ(runtime, (std::vector<std::string>{ "runtime/DekiGame", "runtime/ld-linux-aarch64.so.1",
+                                                  "runtime/libc.so.6" }));
+
+    // A starter that was not packed stops the packing.
+    sources.launcher = dir.Path() / "src" / "missing";
+    EXPECT_FALSE(AssembleStockApp(sources, dir.Path() / "APPS", error));
 }
 
 TEST(StoreZip, AMissingGameSaysSo)

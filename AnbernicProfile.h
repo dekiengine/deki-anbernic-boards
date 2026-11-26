@@ -6,6 +6,15 @@ namespace DekiAnbernic
 {
 
 class AnbernicDisplay;
+}
+
+namespace Deki
+{
+class IDisplay;
+}
+
+namespace DekiAnbernic
+{
 
 /// Whether this run measures where its frames' time goes: when a file named
 /// "profile" is in the game's folder on the card, beside DekiGame. When that
@@ -17,10 +26,11 @@ bool ProfileRequested();
 /// Writes to the log, every 2 seconds, how long frames took and where the
 /// time went: the engine's update, render and present, what each kind of
 /// component and each blit path cost to draw (deki-rendering's
-/// RenderProfiler), the objects that cost most, and how long `display`'s own
-/// thread took to copy a frame to the panel. Timing every draw costs a
-/// little, so it runs only when ProfileRequested.
-void StartProfile(AnbernicDisplay* display);
+/// RenderProfiler), the objects that cost most, and, for the CPU display
+/// (`copier`, null on the GPU), how long its own thread took to copy a frame
+/// to the panel. Timing every draw costs a little, so it runs only when
+/// ProfileRequested.
+void StartProfile(Deki::IDisplay* display, AnbernicDisplay* copier);
 
 /// Whether StartProfile turned the report on.
 bool Profiling();

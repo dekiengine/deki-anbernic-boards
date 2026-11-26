@@ -6,6 +6,22 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **The GPU draws the game.** On the RG40XX H the Mali-G31 builds each frame
+  through OpenGL ES 3 with deki-rendering's `GLPresenter`: sprites, text,
+  shapes, deki-3d's meshes, the 2D light and screen effects, shown with a swap
+  that waits for the panel. The platform provides `opengl`, and
+  `AnbernicDisplaySetup` has **Use GPU** and **Draw 2D On GPU** (both on).
+  When the GPU does not come up, the CPU draws every frame as before. The
+  driver is the stock firmware's `/usr/lib/libmali.so`, opened by its path:
+  the `libEGL.so.1` the system finds first is Mesa's, which cannot drive it.
+- **The game carries its own C library.** The GPU driver needs a shared C
+  library, so the game is no longer static: the toolchain's glibc (2.6 MB,
+  stripped) ships in `runtime/` with the game, and `DekiGame` is a small
+  static starter (`resources/launcher/DekiLauncher.cc`) that runs it through
+  that library's loader. The launch script, the store app and Install over
+  Wi-Fi run `DekiGame` as before. The game still does not depend on the
+  firmware's C library, whatever its version. A platform with `static` on
+  builds as before and must not provide `opengl`; the build refuses both.
 - **A zip for the Deki store.** With an app ID in the platform's new Store
   section (and a version and version code), each build also makes
   `store/<App>.zip`: the game, its data, its picture and `deki-app.json`,
@@ -15,8 +31,8 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
   compressed, so the store app unpacks them by copying.
 - **Sound.** `AnbernicAudioSetup`, in the RG40XX H boot scene, plays
   deki-audio's mixer on the handheld's speaker and headphones (ALSA card 0,
-  device 0, 48 kHz stereo), through the kernel's sound device: the game is a
-  static program with no sound library. Without deki-audio it does nothing.
+  device 0, 48 kHz stereo), through the kernel's sound device: the game needs
+  no sound library. Without deki-audio it does nothing.
 - **The volume follows the launcher.** A game starts at the stock launcher's
   volume (0 to 10), the volume buttons change it, and the launcher shows the
   game's level after it quits.

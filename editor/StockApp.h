@@ -10,7 +10,11 @@
 //   Roms/APPS/
 //     <Folder>.sh        cd to <Folder>, run the game, its output to dekigame.out
 //     <Folder>/
-//       DekiGame         the game, a static AArch64 Linux executable
+//       DekiGame         the game, a static AArch64 Linux executable; or,
+//                        for a game linked to the shared C library, a
+//                        static starter that runs runtime/DekiGame
+//       runtime/         only then: the game and the C library it was
+//                        linked to (the toolchain's), with its loader
 //       flash/           the boot payload and assets (F:/ on the device)
 //       .deki-app        says the editor made this folder, so it may replace it
 //     Imgs/<Folder>.png  the Apps list's picture of it
@@ -50,6 +54,11 @@ struct StockAppSources
 {
     std::filesystem::path executable;  // the built DekiGame
     std::filesystem::path payload;     // the boot payload directory, which becomes flash/
+    // For a game linked to the shared C library: the folder of that library,
+    // which becomes runtime/ with the game in it, and the starter that
+    // becomes DekiGame. Both empty for a static game.
+    std::filesystem::path runtime;
+    std::filesystem::path launcher;
     std::filesystem::path icon;        // the Apps list's picture
     std::string label;                 // the project's name
     std::string folder;                // StockAppFolderName of the project
@@ -113,7 +122,8 @@ bool InstallStockApp(const std::filesystem::path& appsDir, const std::filesystem
 // own):
 //
 //   deki-app.json   what the store reads to know the app (below)
-//   DekiGame        the game
+//   DekiGame        the game, or its starter
+//   runtime/        with a starter: the game and its C library
 //   icon.png        the Apps list's picture
 //   flash/          the boot payload and assets
 //

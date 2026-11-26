@@ -8,6 +8,8 @@ set(PACKAGE_SOURCES
     AnbernicDisplaySetup.cpp
     AnbernicInputSetup.cpp
     AnbernicDisplay.cpp
+    AnbernicGLDisplay.cpp
+    AnbernicFramebuffer.cpp
     AnbernicRows.cpp
     AnbernicInput.cpp
     AnbernicProfile.cpp

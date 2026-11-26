@@ -8,7 +8,7 @@
     "Anbernic Input Setup": "Anbernic 入力設定",
     "Panel Height": "パネルの高さ",
     "Panel Width": "パネルの幅",
-    "Panel pixels per screen pixel. 0 scales as large as fits.": "画面の 1 ピクセルあたりのパネルのピクセル数です。0 なら収まる最大まで拡大します。",
+    "Panel pixels per screen pixel. 0 scales as large as fits. On the GPU the game is always as large as fits.": "画面の 1 ピクセルあたりのパネルのピクセル数です。0 なら収まる最大まで拡大します。GPU では常に収まる最大まで拡大します。",
     "Scale": "拡大率",
     "Shows the game on an Anbernic handheld's screen.": "Anbernic の携帯ゲーム機の画面にゲームを表示します。",
     "The panel's height in pixels. The RG40XX H's is 480.": "パネルの高さ (ピクセル) です。RG40XX H は 480 です。",
@@ -24,5 +24,9 @@
     "App ID": "アプリ ID",
     "Version": "バージョン",
     "Version Code": "バージョンコード",
-    "With an app ID, each build also makes a zip for the Deki store. Raise the version code for every version you send.": "アプリ ID を入れると、ビルドのたびに Deki ストア用の zip も作ります。送るバージョンごとにバージョンコードを上げてください。"
+    "With an app ID, each build also makes a zip for the Deki store. Raise the version code for every version you send.": "アプリ ID を入れると、ビルドのたびに Deki ストア用の zip も作ります。送るバージョンごとにバージョンコードを上げてください。",
+    "Build and show each frame on the GPU, where the platform has OpenGL: 3D, lights and screen effects then cost the CPU nothing. Off, or when the GPU does not come up, the CPU draws every frame.": "プラットフォームに OpenGL があれば、各フレームを GPU で組み立てて表示します。3D、ライト、画面エフェクトに CPU を使いません。オフのとき、または GPU が起動しないときは、CPU がすべてのフレームを描きます。",
+    "On the GPU, draw the 2D there too: sprites, text and shapes go straight into the frame. Off, the CPU draws the 2D and the GPU only puts it on screen.": "GPU を使うとき、2D も GPU で描画します。スプライト、テキスト、図形がフレームに直接描かれます。オフにすると、2D は CPU が描き、GPU は画面に出すだけです。",
+    "Use GPU": "GPU を使う",
+    "Draw 2D On GPU": "2D を GPU で描画"
 }

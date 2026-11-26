@@ -10,6 +10,8 @@
 #include <deki/Engine.h>  // ColorFormat
 #include <deki/providers/IDisplay.h>
 
+#include "AnbernicFramebuffer.h"
+
 namespace DekiAnbernic
 {
 
@@ -48,10 +50,7 @@ private:
     int32_t m_Scale = 0;  // 0: as large as fits by whole pixels
     int32_t m_WantWidth = 640;
     int32_t m_WantHeight = 480;
-    // The framebuffer's mode before the game set its own (a struct
-    // fb_var_screeninfo, 160 bytes), put back at Shutdown.
-    alignas(8) unsigned char m_SavedMode[160] = {};
-    bool m_ModeSaved = false;
+    FramebufferMode m_Mode;  // the firmware's, put back at Shutdown
     bool m_Initialized = false;
     uint32_t m_RefreshUs = 0;                        // the panel's refresh period, 0 when flips do not wait for it
     std::atomic<uint32_t> m_RefreshesPerFrame{ 1 };  // set by the game, read by the present thread
@@ -148,9 +147,6 @@ private:
     // Times flips of the blank pages to find the panel's refresh period.
     void MeasureRefresh();
     void PresentLoop();
-    // Sets the framebuffer to the panel's size, ARGB8888, two pages; saves the
-    // mode it had. False when the driver will not take it.
-    bool SetMode();
     // Widens and scales `frame` into the back page, then flips to it.
     void Draw(const Frame& frame);
     // After a flip: counts how long the frame before stayed on screen, and
