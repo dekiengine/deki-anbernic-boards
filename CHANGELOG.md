@@ -40,6 +40,14 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
   amplifier powers up and down, the sound fades in and out over a tenth of a
   second, and the volume changes only while the sound is silent.
 
+### Fixed
+- **A stopped game puts the screen back.** SIGTERM, SIGINT and SIGHUP quit
+  the game as Menu does, so a game stopped from outside leaves the menu its
+  screen as it was.
+- **Install over Wi-Fi no longer hangs.** Each step's connection gives up on a
+  handheld that stops answering, and a step that is done ends: Windows' ssh
+  waited for the editor's input to close, long after the command.
+
 ## 0.40.0
 
 ### The Anbernic RG40XX H as a build target

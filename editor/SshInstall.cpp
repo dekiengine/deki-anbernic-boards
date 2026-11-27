@@ -118,21 +118,27 @@ std::string FindSshTool(const std::string& name)
     return AnbernicFindOnPath(name);
 }
 
+// A connection that hears nothing back for 15 seconds is given up.
+constexpr const char* kAlive = "-o ServerAliveInterval=5 -o ServerAliveCountMax=3";
+
 std::string SshCommandLine(const std::string& ssh, const SshTarget& target, const std::string& remote)
 {
     // BatchMode: a key or nothing, never a password prompt nobody can answer.
     // accept-new: the handheld is trusted the first time, and a different one
-    // at the same address is refused after.
-    return "\"" + ssh + "\" -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new " + target.user +
-           "@" + target.host + " \"" + remote + "\"";
+    // at the same address is refused after. kAlive: a handheld that drops off
+    // the Wi-Fi mid-install fails it in seconds rather than hanging it. -n:
+    // no command reads input, and Windows' ssh otherwise waits for the
+    // editor's to end, long after the command has.
+    return "\"" + ssh + "\" -n -o BatchMode=yes -o ConnectTimeout=8 " + kAlive +
+           " -o StrictHostKeyChecking=accept-new " + target.user + "@" + target.host + " \"" + remote + "\"";
 }
 
 std::string ScpCommandLine(const std::string& scp, const SshTarget& target, const fs::path& local,
                            const std::string& remotePath, bool folder)
 {
-    return "\"" + scp + "\" -q -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new " +
-           std::string(folder ? "-r " : "") + QuoteLocal(local) + " " + target.user + "@" + target.host + ":" +
-           remotePath;
+    return "\"" + scp + "\" -q -o BatchMode=yes -o ConnectTimeout=8 " + kAlive +
+           " -o StrictHostKeyChecking=accept-new " + std::string(folder ? "-r " : "") + QuoteLocal(local) + " " +
+           target.user + "@" + target.host + ":" + remotePath;
 }
 
 std::map<std::string, std::string> ParseSha256Sums(const std::string& output)

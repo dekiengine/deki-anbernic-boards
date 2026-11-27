@@ -59,6 +59,20 @@ TEST(AnbernicSsh, TheCommandsLogInWithAKeyOnly)
     EXPECT_EQ(ScpCommandLine("scp", t, "C:/b/APPS/Farm.sh", "/x", false).find(" -r "), std::string::npos);
 }
 
+// A handheld that drops off the Wi-Fi mid-install fails the install rather
+// than hanging it: both ask the handheld if it is still there; and a command
+// that is done ends.
+TEST(AnbernicSsh, TheCommandsGiveUpOnAHandheldThatStopsAnswering)
+{
+    SshTarget t;
+    t.host = "192.168.0.133";
+    EXPECT_NE(SshCommandLine("ssh", t, "sync").find("ServerAliveInterval="), std::string::npos);
+    // And ssh reads no input, which would keep it waiting after the command.
+    EXPECT_NE(SshCommandLine("ssh", t, "sync").find(" -n "), std::string::npos);
+    EXPECT_NE(ScpCommandLine("scp", t, "C:/b/APPS/Farm.sh", "/x", false).find("ServerAliveInterval="),
+              std::string::npos);
+}
+
 TEST(AnbernicSsh, TheHandheldsChecksumsAreReadByPath)
 {
     const std::string a(64, 'a');
