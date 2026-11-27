@@ -80,6 +80,7 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 - A file named `profile` beside the game turns on a report in its log every
   2 s: frames and their spacing, the engine's update, render and present,
   each kind of component and blit path, the costliest objects, and the
-  display thread's copy. With `trace` in that file, every frame also goes to
+  display thread's copy; on the GPU, what it spent on each stage of a
+  frame. With `trace` in that file, every frame also goes to
   `trace.txt`: when it was handed over, its time step, the camera in screen
   pixels, and when it went up on the panel.

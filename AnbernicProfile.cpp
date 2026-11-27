@@ -96,6 +96,8 @@ void Report(uint64_t windowUs)
     namespace Profiler = DekiRendering::RenderProfiler;
     const std::vector<Profiler::PathEntry> paths = Profiler::TakePaths();
     const std::vector<Profiler::ObjectEntry> objects = Profiler::TakeObjects();
+    uint32_t gpuFrames = 0;
+    const std::vector<Profiler::GpuEntry> gpu = Profiler::TakeGpu(gpuFrames);
     uint32_t renderFrames = 0;
     const std::vector<Profiler::Entry> items = Profiler::Take(renderFrames);
 
@@ -111,6 +113,21 @@ void Report(uint64_t windowUs)
         const uint64_t drawUs = s_Copier->TakeDrawUs(&draws);
         DEKI_LOG_INFO("Profile: the display's thread copied %u frames to the panel, %.2f ms each", draws,
                       draws > 0 ? drawUs / 1000.0 / draws : 0.0);
+    }
+
+    if (gpuFrames > 0)
+    {
+        uint64_t gpuUs = 0;
+        for (const Profiler::GpuEntry& g : gpu)
+        {
+            gpuUs += g.us;
+        }
+        DEKI_LOG_INFO("Profile: the GPU, %.2f ms a frame (%u frames)", gpuUs / 1000.0 / gpuFrames,
+                      static_cast<unsigned>(gpuFrames));
+        for (const Profiler::GpuEntry& g : gpu)
+        {
+            DEKI_LOG_INFO("Profile:   GPU %-18s %.2f ms a frame", g.name.c_str(), g.us / 1000.0 / gpuFrames);
+        }
     }
 
     const double perFrame = renderFrames > 0 ? 1.0 / renderFrames : 0.0;
