@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <fcntl.h>
+#include <csignal>
 #include <linux/input.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -241,7 +242,28 @@ void AnbernicInput::MoveAxis(Axis& axis, uint16_t code, int32_t value)
 namespace
 {
 constexpr int kMaxEventDevices = 16;
+
+// Set when the system asks the game to stop (SIGTERM, SIGINT, SIGHUP), read
+// at the next Update: the game then quits as it does on Menu, so the screen
+// is put back as the firmware left it. A second signal stops it at once.
+volatile std::sig_atomic_t s_StopAsked = 0;
+
+void OnStopSignal(int)
+{
+    s_StopAsked = 1;
 }
+
+void CatchStopSignals()
+{
+    struct sigaction action{};
+    action.sa_handler = OnStopSignal;
+    action.sa_flags = SA_RESETHAND;
+    sigemptyset(&action.sa_mask);
+    sigaction(SIGTERM, &action, nullptr);
+    sigaction(SIGINT, &action, nullptr);
+    sigaction(SIGHUP, &action, nullptr);
+}
+}  // namespace
 
 bool AnbernicInput::Initialize()
 {
@@ -327,6 +349,7 @@ bool AnbernicInput::Initialize()
         }
         DEKI_LOG_INFO("AnbernicInput: reading the buttons from \"%s\"", device.name.c_str());
     }
+    CatchStopSignals();
     m_Initialized = true;
     return true;
 }
@@ -352,6 +375,15 @@ void AnbernicInput::Update()
     if (!m_Initialized)
     {
         return;
+    }
+    if (s_StopAsked != 0)
+    {
+        s_StopAsked = 0;
+        DEKI_LOG_INFO("AnbernicInput: asked to stop; quitting as on Menu");
+        DekiInput::InputEvent event{};
+        event.timestamp = Deki::Time::GetTime();
+        event.type = DekiInput::InputEventType::AppQuit;
+        Notify(event);
     }
     for (Device& device : m_Devices)
     {
