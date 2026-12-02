@@ -6,6 +6,12 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **A second context for compiling**: the display gives deki-rendering a
+  context sharing its own on another thread, with no surface
+  (`EGL_KHR_surfaceless_context`), so deki-3d links programs while the
+  game draws.
+- Development builds: the Build panel's Development Build reaches the game
+  (`DEKI_DEVELOPMENT`), so the editor's Frame Debugger can take its frames.
 - **The GPU draws the game.** On the RG40XX H the Mali-G31 builds each frame
   through OpenGL ES 3 with deki-rendering's `GLPresenter`: sprites, text,
   shapes, deki-3d's meshes, the 2D light and screen effects, shown with a swap

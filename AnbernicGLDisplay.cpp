@@ -86,16 +86,15 @@ bool OpenEgl()
         DEKI_LOG_WARNING("AnbernicGLDisplay: no GPU driver (libmali.so): %s", dlerror());
         return false;
     }
-    const bool found = Find(s_Egl.getProcAddress, "eglGetProcAddress") && Find(s_Egl.getDisplay, "eglGetDisplay") &&
-                       Find(s_Egl.initialize, "eglInitialize") && Find(s_Egl.bindApi, "eglBindAPI") &&
-                       Find(s_Egl.chooseConfig, "eglChooseConfig") &&
-                       Find(s_Egl.createWindowSurface, "eglCreateWindowSurface") &&
-                       Find(s_Egl.createContext, "eglCreateContext") && Find(s_Egl.makeCurrent, "eglMakeCurrent") &&
-                       Find(s_Egl.getCurrentContext, "eglGetCurrentContext") &&
-                       Find(s_Egl.swapBuffers, "eglSwapBuffers") && Find(s_Egl.swapInterval, "eglSwapInterval") &&
-                       Find(s_Egl.destroySurface, "eglDestroySurface") &&
-                       Find(s_Egl.destroyContext, "eglDestroyContext") && Find(s_Egl.terminate, "eglTerminate") &&
-                       Find(s_Egl.getError, "eglGetError") && Find(s_Egl.queryString, "eglQueryString");
+    const bool found =
+        Find(s_Egl.getProcAddress, "eglGetProcAddress") && Find(s_Egl.getDisplay, "eglGetDisplay") &&
+        Find(s_Egl.initialize, "eglInitialize") && Find(s_Egl.bindApi, "eglBindAPI") &&
+        Find(s_Egl.chooseConfig, "eglChooseConfig") && Find(s_Egl.createWindowSurface, "eglCreateWindowSurface") &&
+        Find(s_Egl.createContext, "eglCreateContext") && Find(s_Egl.makeCurrent, "eglMakeCurrent") &&
+        Find(s_Egl.getCurrentContext, "eglGetCurrentContext") && Find(s_Egl.swapBuffers, "eglSwapBuffers") &&
+        Find(s_Egl.swapInterval, "eglSwapInterval") && Find(s_Egl.destroySurface, "eglDestroySurface") &&
+        Find(s_Egl.destroyContext, "eglDestroyContext") && Find(s_Egl.terminate, "eglTerminate") &&
+        Find(s_Egl.getError, "eglGetError") && Find(s_Egl.queryString, "eglQueryString");
     if (!found)
     {
         DEKI_LOG_WARNING("AnbernicGLDisplay: the GPU driver lacks EGL entry points");
@@ -157,6 +156,32 @@ bool AnbernicGLDisplay::Initialize(int32_t width, int32_t height)
     };
     host.user = this;
     host.isES = true;
+    // A context sharing the screen's, on another thread with no surface
+    // (EGL_KHR_surfaceless_context, which the Mali-G31's EGL has): deki-3d
+    // compiles programs in it while the game draws.
+    host.startWorker = [](void* user) -> void*
+    {
+        auto* self = static_cast<AnbernicGLDisplay*>(user);
+        s_Egl.bindApi(kEglOpenGLESApi);
+        const EGLint attributes[] = { kEglContextClientVersion, 3, kEglNone };
+        void* context = s_Egl.createContext(self->m_EglDisplay, self->m_EglConfig, self->m_EglContext, attributes);
+        if (!context)
+        {
+            return nullptr;
+        }
+        if (!s_Egl.makeCurrent(self->m_EglDisplay, nullptr, nullptr, context))
+        {
+            s_Egl.destroyContext(self->m_EglDisplay, context);
+            return nullptr;
+        }
+        return context;
+    };
+    host.endWorker = [](void* user, void* worker)
+    {
+        auto* self = static_cast<AnbernicGLDisplay*>(user);
+        s_Egl.makeCurrent(self->m_EglDisplay, nullptr, nullptr, nullptr);
+        s_Egl.destroyContext(self->m_EglDisplay, worker);
+    };
     std::unique_ptr<DekiGL::GLContext> adopted = DekiGL::GLContext::Adopt(host);
     m_Context = std::move(adopted);
 
@@ -227,8 +252,7 @@ bool AnbernicGLDisplay::StartEgl()
     if (!s_Egl.chooseConfig(m_EglDisplay, attributes, &config, 1, &configs) || configs < 1)
     {
         DEKI_LOG_WARNING("AnbernicGLDisplay: %s EGL %d.%d offers no window for OpenGL ES 3 at 32 bits a pixel",
-                         s_Egl.queryString(m_EglDisplay, kEglVendor), static_cast<int>(major),
-                         static_cast<int>(minor));
+                         s_Egl.queryString(m_EglDisplay, kEglVendor), static_cast<int>(major), static_cast<int>(minor));
         return false;
     }
     m_Window = { static_cast<unsigned short>(m_PanelWidth), static_cast<unsigned short>(m_PanelHeight) };
@@ -239,6 +263,7 @@ bool AnbernicGLDisplay::StartEgl()
         return false;
     }
     const EGLint contextAttributes[] = { kEglContextClientVersion, 3, kEglNone };
+    m_EglConfig = config;
     m_EglContext = s_Egl.createContext(m_EglDisplay, config, nullptr, contextAttributes);
     if (!m_EglContext || !s_Egl.makeCurrent(m_EglDisplay, m_EglSurface, m_EglSurface, m_EglContext))
     {

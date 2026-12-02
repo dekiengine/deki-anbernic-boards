@@ -727,6 +727,7 @@ bool AnbernicBuilder::GenerateBuildFiles(const std::string& projectPath, const P
     options.engineLogsAlways = false;
     options.enableLogging = m_BuildOptions.enableLogging;
     options.enableInternalLogging = m_BuildOptions.enableInternalLogging;
+    options.development = m_BuildOptions.development;
     options.platformFlagsOwnOptimisation = true;
 
     std::string error;

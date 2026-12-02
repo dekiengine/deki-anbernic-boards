@@ -9,6 +9,7 @@
 #include <cstring>
 #include <ctime>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include <unistd.h>
@@ -24,6 +25,7 @@
 #include "AnbernicDisplay.h"
 #include "CameraComponent.h"  // from deki-rendering
 #include "RenderProfiler.h"   // from deki-rendering
+#include "DevTweaks.h"         // from deki-rendering
 
 namespace DekiAnbernic
 {
@@ -209,8 +211,88 @@ void ProfileShown(uint64_t id, uint64_t us)
     std::fprintf(s_Trace, "S %llu %llu\n", static_cast<unsigned long long>(id), static_cast<unsigned long long>(us));
 }
 
+#ifdef DEKI_DEVELOPMENT
+namespace
+{
+
+// "overrides": its lines (DevTweaks), read once, and which are applied.
+std::vector<std::string> s_Overrides;
+std::vector<bool> s_OverrideDone;
+bool s_OverridesRead = false;
+int s_OverrideFrames = 0;
+
+void ReadOverrides()
+{
+    s_OverridesRead = true;
+    std::FILE* f = std::fopen("overrides", "rb");
+    if (!f)
+    {
+        return;
+    }
+    char line[512];
+    while (std::fgets(line, sizeof(line), f))
+    {
+        std::string text = line;
+        while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+        {
+            text.pop_back();
+        }
+        if (!text.empty() && text[0] != '#')
+        {
+            s_Overrides.push_back(text);
+        }
+    }
+    std::fclose(f);
+    s_OverrideDone.assign(s_Overrides.size(), false);
+    DEKI_LOG_INFO("Overrides: %d from the file \"overrides\"", static_cast<int>(s_Overrides.size()));
+}
+
+}  // namespace
+
+void ApplyOverrides()
+{
+    if (!s_OverridesRead)
+    {
+        ReadOverrides();
+    }
+    // A few seconds' frames to find what they name, as the scene loads.
+    if (s_Overrides.empty() || s_OverrideFrames > 600)
+    {
+        return;
+    }
+    ++s_OverrideFrames;
+    for (size_t i = 0; i < s_Overrides.size(); ++i)
+    {
+        if (s_OverrideDone[i])
+        {
+            continue;
+        }
+        std::string said;
+        const DekiRendering::DevTweaks::Result result = DekiRendering::DevTweaks::Apply(s_Overrides[i], said);
+        if (result == DekiRendering::DevTweaks::Result::NotYet && s_OverrideFrames < 600)
+        {
+            continue;
+        }
+        s_OverrideDone[i] = true;
+        if (result == DekiRendering::DevTweaks::Result::Done)
+        {
+            DEKI_LOG_INFO("Overrides: %s", said.c_str());
+        }
+        else
+        {
+            DEKI_LOG_WARNING("Overrides: %s", said.c_str());
+        }
+    }
+}
+#else
+void ApplyOverrides()
+{
+}
+#endif
+
 void ProfileFrame(uint64_t id)
 {
+    ApplyOverrides();
     if (!s_On)
     {
         return;
@@ -282,6 +364,9 @@ void StartProfile(Deki::IDisplay*, AnbernicDisplay*)
 bool Profiling()
 {
     return false;
+}
+void ApplyOverrides()
+{
 }
 void ProfileFrame(uint64_t)
 {

@@ -101,6 +101,7 @@ private:
     void* m_EglDisplay = nullptr;
     void* m_EglSurface = nullptr;
     void* m_EglContext = nullptr;
+    void* m_EglConfig = nullptr;  // the screen's, for a context sharing it
     FbdevWindow m_Window{};
     std::shared_ptr<DekiGL::GLContext> m_Context;
     std::unique_ptr<DekiGL::GLPresenter> m_Presenter;

@@ -40,6 +40,22 @@ bool Profiling();
 /// have passed.
 void ProfileFrame(uint64_t id);
 
+/// In a development build (DEKI_DEVELOPMENT), once a frame from the
+/// display's Present: applies a file named "overrides" beside DekiGame, if
+/// there is one, as soon as the scene has the objects it names, so a scene
+/// can be measured with parts of it changed without building it again. One
+/// change a line ('#' starts a comment):
+///
+///   hide <path>                              the object is made inactive
+///   set <path> <Component> <field> <number>  a number, bool (0 or 1) or
+///                                            enum (its value) field
+///
+/// A path is the object's name and its parents', from the scene's top, with
+/// '/' between ("Root/Ground/Objects"); a component is its full class name
+/// ("Deki3D::Mesh3DSettings"). The lines are DekiRendering::DevTweaks' (fps too);
+/// what applies and what does not is logged.
+void ApplyOverrides();
+
 /// From the display's own thread: frame `id` went up on the panel at `us`.
 void ProfileShown(uint64_t id, uint64_t us);
 
