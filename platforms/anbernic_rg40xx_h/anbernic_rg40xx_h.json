@@ -10,6 +10,7 @@
   "framework": "anbernic",
   "frameworkOptions": {
     "cpuFlags": "-mcpu=cortex-a53",
+    "gpu": "Mali-G31",
     "static": false,
     "storeTarget": "anbernic-rg40xxh",
     "toolchainPrefix": "aarch64-none-linux-gnu-"

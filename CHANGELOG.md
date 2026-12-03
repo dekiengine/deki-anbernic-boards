@@ -6,6 +6,8 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **The RG40XX H names its GPU** (`gpu`: `Mali-G31` in its platform's
+  options), so a shader's Inspector measures it there first.
 - **A second context for compiling**: the display gives deki-rendering a
   context sharing its own on another thread, with no surface
   (`EGL_KHR_surfaceless_context`), so deki-3d links programs while the
