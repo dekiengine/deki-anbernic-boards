@@ -6,6 +6,10 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 ## Unreleased
 
 ### Added
+- **The RG40XX H's own settings** (`settings/` in its platform): terrain
+  is drawn without its photos' relief there (Terrain's Relief off), which
+  the Mali-G31 cannot afford beside grass and shadows at 640 x 480. A
+  project changes it in its copy of the platform.
 - **The RG40XX H names its GPU** (`gpu`: `Mali-G31` in its platform's
   options), so a shader's Inspector measures it there first.
 - **A second context for compiling**: the display gives deki-rendering a
