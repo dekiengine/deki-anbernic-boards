@@ -3,7 +3,7 @@
 Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 [engine changelog](https://github.com/dekiengine/deki-engine/blob/master/CHANGELOG.md).
 
-## Unreleased
+## 0.50.0
 
 ### Added
 - **The RG40XX H's own settings** (`settings/` in its platform): terrain
@@ -59,6 +59,10 @@ Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 - **Install over Wi-Fi no longer hangs.** Each step's connection gives up on a
   handheld that stops answering, and a step that is done ends: Windows' ssh
   waited for the editor's input to close, long after the command.
+
+### Changed
+- `minEngine` 0.50.0: uses what is new in engine 0.50.0, so an older editor keeps
+  this package's previous version.
 
 ## 0.40.0
 
