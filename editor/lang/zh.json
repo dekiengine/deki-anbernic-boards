@@ -28,5 +28,16 @@
     "Build and show each frame on the GPU, where the platform has OpenGL: 3D, lights and screen effects then cost the CPU nothing. Off, or when the GPU does not come up, the CPU draws every frame.": "平台有 OpenGL 时，在 GPU 上组建并显示每一帧：3D、灯光和屏幕效果不占用 CPU。关闭时，或 GPU 无法启动时，由 CPU 绘制每一帧。",
     "On the GPU, draw the 2D there too: sprites, text and shapes go straight into the frame. Off, the CPU draws the 2D and the GPU only puts it on screen.": "使用 GPU 时，也在 GPU 上绘制 2D：精灵、文本和形状直接进入帧。关闭时，由 CPU 绘制 2D，GPU 只负责显示。",
     "Use GPU": "使用 GPU",
-    "Draw 2D On GPU": "在 GPU 上绘制 2D"
+    "Draw 2D On GPU": "在 GPU 上绘制 2D",
+    "Anbernic Audio": "Anbernic 音频",
+    "Anbernic Audio Setup": "Anbernic 音频设置",
+    "Card": "声卡",
+    "Device": "设备",
+    "Initial Volume": "初始音量",
+    "Plays the game's audio on an Anbernic handheld's speaker.": "在 Anbernic 掌机的扬声器上播放游戏的音频。",
+    "Sample Rate": "采样率",
+    "Samples per second the game mixes at. When the device takes another rate, it uses that one.": "游戏混音所用的每秒采样数。设备采用其他采样率时，就使用设备的采样率。",
+    "The game's own volume at startup, 0 to 100, on top of the handheld's. At 100 the game is as loud as the handheld's volume is set.": "启动时游戏自身的音量，0 到 100，叠加在掌机音量之上。为 100 时，游戏的响度与掌机设定的音量相同。",
+    "The playback device on that card. The speaker's is 0.": "该声卡上的播放设备。扬声器为 0。",
+    "The sound card, as Linux numbers it. The handheld's own is 0.": "声卡，按 Linux 的编号。掌机自带的为 0。"
 }

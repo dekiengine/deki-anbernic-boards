@@ -28,5 +28,16 @@
     "Build and show each frame on the GPU, where the platform has OpenGL: 3D, lights and screen effects then cost the CPU nothing. Off, or when the GPU does not come up, the CPU draws every frame.": "プラットフォームに OpenGL があれば、各フレームを GPU で組み立てて表示します。3D、ライト、画面エフェクトに CPU を使いません。オフのとき、または GPU が起動しないときは、CPU がすべてのフレームを描きます。",
     "On the GPU, draw the 2D there too: sprites, text and shapes go straight into the frame. Off, the CPU draws the 2D and the GPU only puts it on screen.": "GPU を使うとき、2D も GPU で描画します。スプライト、テキスト、図形がフレームに直接描かれます。オフにすると、2D は CPU が描き、GPU は画面に出すだけです。",
     "Use GPU": "GPU を使う",
-    "Draw 2D On GPU": "2D を GPU で描画"
+    "Draw 2D On GPU": "2D を GPU で描画",
+    "Anbernic Audio": "Anbernic オーディオ",
+    "Anbernic Audio Setup": "Anbernic オーディオ設定",
+    "Card": "カード",
+    "Device": "デバイス",
+    "Initial Volume": "初期音量",
+    "Plays the game's audio on an Anbernic handheld's speaker.": "Anbernic の携帯ゲーム機のスピーカーでゲームの音を再生します。",
+    "Sample Rate": "サンプルレート",
+    "Samples per second the game mixes at. When the device takes another rate, it uses that one.": "ゲームがミックスする 1 秒あたりのサンプル数です。デバイスが別のレートを使う場合は、そのレートになります。",
+    "The game's own volume at startup, 0 to 100, on top of the handheld's. At 100 the game is as loud as the handheld's volume is set.": "起動時のゲーム自身の音量 (0 から 100) で、携帯機の音量に重ねてかかります。100 なら携帯機で設定した音量どおりの大きさです。",
+    "The playback device on that card. The speaker's is 0.": "そのカードの再生デバイスです。スピーカーは 0 です。",
+    "The sound card, as Linux numbers it. The handheld's own is 0.": "Linux が付けた番号でのサウンドカードです。携帯機本体のものは 0 です。"
 }
