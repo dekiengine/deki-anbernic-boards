@@ -17,6 +17,7 @@
 
 #include <deki-editor/build/BuilderDispatch.h>
 #include <deki-editor/build/PlatformConfig.h>
+#include <deki/LogSystem.h>
 
 #include <algorithm>
 #include <atomic>
@@ -502,7 +503,13 @@ TEST_F(AnbernicBuildFilesTest, APackageWithItsOwnMainStopsTheBuildNamingIt)
     const fs::path pkg = m_Dir.Path() / "packages" / "deki-anbernic-boards";
     Write(pkg / "OldEntry.cpp", "int main(int argc, char* argv[])\n{\n    return 0;\n}\n");
     builder.SetBuildOptions({});
-    EXPECT_FALSE(builder.GenerateBuildFiles(m_Dir.Path().string(), Rg40xxH(), { "DEKI_PACKAGE_ANBERNIC" }));
+    std::string logged;
+    Deki::LogSystem::SetLogCallback([&](Deki::LogLevel, const std::string& message, const char*, int)
+                                    { logged += message + "\n"; });
+    const bool generated = builder.GenerateBuildFiles(m_Dir.Path().string(), Rg40xxH(), { "DEKI_PACKAGE_ANBERNIC" });
+    Deki::LogSystem::SetLogCallback(nullptr);
+    EXPECT_FALSE(generated);
+    EXPECT_TRUE(Contains(logged, "'deki-anbernic-boards' defines main() (OldEntry.cpp)")) << logged;
 }
 
 // A game built as a program shuts its packages down when it quits, freeing
@@ -510,6 +517,33 @@ TEST_F(AnbernicBuildFilesTest, APackageWithItsOwnMainStopsTheBuildNamingIt)
 // memory), so the engine's leak check at shutdown finds nothing of theirs.
 // The build leaves the engine's empty stub out, and its own init file
 // defines the shutdown.
+// The store offers the app only to devices with what its packages need, so a
+// need left out offers it to devices without, say, Wi-Fi, and one put in by a
+// package the build leaves out hides it from devices it would run on.
+TEST_F(AnbernicBuildFilesTest, TheStoreNeedsAreThoseOfThePackagesTheBuildCompiles)
+{
+    auto addPackage = [&](const std::string& id, const std::string& define, const std::string& needs)
+    {
+        Write(m_Dir.Path() / "packages" / id / "package.json",
+              "{\"id\":\"" + id + "\",\"buildDefine\":\"" + define +
+                  "\",\"platformRequires\":[],\"requires\":[],\"deviceNeeds\":" + needs + "}");
+    };
+    // The platform's own package counts though no define names it.
+    addPackage("deki-anbernic-boards", "DEKI_PACKAGE_ANBERNIC", R"(["wifi"])");
+    addPackage("deki-ble", "DEKI_PACKAGE_BLE", R"(["bluetooth"])");
+    addPackage("deki-gps", "DEKI_PACKAGE_GPS", R"(["gps"])");
+
+    std::vector<std::string> needs;
+    std::string error;
+    ASSERT_TRUE(AnbernicBuilder::DeviceNeeds(m_Dir.Path().string(), Rg40xxH(), { "DEKI_PACKAGE_BLE" }, needs, error))
+        << error;
+    EXPECT_EQ(needs, (std::vector<std::string>{ "bluetooth", "wifi" }));
+
+    addPackage("deki-ble", "DEKI_PACKAGE_BLE", R"(["Bluetooth"])");
+    EXPECT_FALSE(AnbernicBuilder::DeviceNeeds(m_Dir.Path().string(), Rg40xxH(), { "DEKI_PACKAGE_BLE" }, needs, error));
+    EXPECT_TRUE(Contains(error, "'deki-ble'")) << error;
+}
+
 TEST_F(AnbernicBuildFilesTest, TheGameShutsItsPackagesDownWhenItQuits)
 {
     const std::string cmake = Generate(Rg40xxH(), { "DEKI_PACKAGE_ANBERNIC" });
@@ -657,14 +691,31 @@ uint32_t Le32(const std::string& s, size_t at)
 }
 
 // A zip's files as its central directory lists them: name, Unix mode,
-// method, and the bytes its local header points at.
+// method, CRC, and the bytes its local header points at.
 struct ZipFile
 {
     std::string name;
     uint32_t mode = 0;
     uint32_t method = 0;
+    uint32_t crc = 0;
     std::string data;
 };
+
+// The CRC-32 zips keep (IEEE 802.3, reflected), a bit at a time: written
+// apart from the packer's table-driven one, so it can check it.
+uint32_t Crc32(const std::string& bytes)
+{
+    uint32_t crc = 0xFFFFFFFFu;
+    for (unsigned char byte : bytes)
+    {
+        crc ^= byte;
+        for (int bit = 0; bit < 8; ++bit)
+        {
+            crc = (crc & 1) ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+        }
+    }
+    return ~crc;
+}
 
 std::vector<ZipFile> ReadZip(const std::string& zip)
 {
@@ -680,12 +731,14 @@ std::vector<ZipFile> ReadZip(const std::string& zip)
         EXPECT_EQ(Le32(zip, at), 0x02014b50u);
         ZipFile f;
         f.method = Le16(zip, at + 10);
+        f.crc = Le32(zip, at + 16);
         const uint32_t size = Le32(zip, at + 24);
         const uint32_t nameLength = Le16(zip, at + 28);
         f.mode = Le32(zip, at + 38) >> 16;
         const uint32_t local = Le32(zip, at + 42);
         f.name = zip.substr(at + 46, nameLength);
         EXPECT_EQ(Le32(zip, local), 0x04034b50u);
+        EXPECT_EQ(Le32(zip, local + 14), f.crc) << f.name << ": the local header's CRC is the central directory's";
         f.data = zip.substr(local + 30 + Le16(zip, local + 26) + Le16(zip, local + 28), size);
         files.push_back(f);
         at += 46 + nameLength + Le16(zip, at + 30) + Le16(zip, at + 32);
@@ -716,14 +769,18 @@ TEST(StoreZip, TheZipHoldsTheAppWithoutAScript)
     const fs::path zip = dir.Path() / "store" / "My_Game.zip";
     ASSERT_TRUE(WriteStoreZip(apps / "My_Game", dir.Path() / "src" / "icon.png", Described(), zip, error)) << error;
 
+    // Unzip tools refuse a file whose CRC is not its bytes'. The reference
+    // first, against CRC-32's own check value.
+    ASSERT_EQ(Crc32("123456789"), 0xCBF43926u);
     const auto files = ReadZip(Read(zip));
     std::vector<std::string> names;
     for (const auto& f : files)
     {
         names.push_back(f.name);
         EXPECT_EQ(f.method, 0u) << f.name << " is stored as it is";
+        EXPECT_EQ(f.crc, Crc32(f.data)) << f.name;
     }
-    EXPECT_EQ(names, (std::vector<std::string>{ "deki-app.json", "DekiGame", "icon.png", "flash/assets/a.bin",
+    ASSERT_EQ(names, (std::vector<std::string>{ "deki-app.json", "DekiGame", "icon.png", "flash/assets/a.bin",
                                                 "flash/project_data.bin" }));
     EXPECT_EQ(files[1].data, "\x7f"
                              "ELF game");
@@ -886,6 +943,39 @@ TEST(AnbernicCards, AnInstallPutsTheAppInRomsAppsAndChecksIt)
     EXPECT_TRUE(fs::is_directory(card / "Roms" / "GBA"));
     EXPECT_EQ(EntriesIn(cardApps), 5u);
     EXPECT_EQ(EntriesIn(cardApps / "Imgs"), 2u);
+}
+
+// The check reads back what landed on the card. A file cut short (a full
+// card) or changed (a failing one) between the copy and the check stops the
+// install, says which, and leaves nothing behind: no app, no script.
+TEST(AnbernicCards, AFileTheCardDidNotKeepStopsTheInstall)
+{
+    struct Case
+    {
+        const char* landed;
+        const char* says;
+    };
+    for (const Case& c : { Case{ "\177EL", "did not copy whole" },  // the game is "\177ELF game"
+                           Case{ "\177ELF gamf", "reads back different" } })
+    {
+        TempDir dir;
+        const fs::path apps = MakeApp(dir.Path(), "My_Game");
+        const fs::path card = MakeCard(dir.Path() / "card");
+        const fs::path cardApps = card / "Roms" / "APPS";
+        auto spoil = [&](float, const std::string& text)
+        {
+            if (text == "Checking DekiGame")
+            {
+                Write(cardApps / ".My_Game.deki-install" / "DekiGame", c.landed);
+            }
+        };
+        std::string error;
+        EXPECT_FALSE(InstallStockApp(apps, card, "My_Game", nullptr, spoil, nullptr, error));
+        EXPECT_TRUE(Contains(error, "DekiGame") && Contains(error, c.says)) << error;
+        EXPECT_FALSE(fs::exists(cardApps / "My_Game"));
+        EXPECT_FALSE(fs::exists(cardApps / "My_Game.sh"));
+        EXPECT_FALSE(fs::exists(cardApps / ".My_Game.deki-install"));
+    }
 }
 
 TEST(AnbernicCards, ReinstallingReplacesTheEditorsOwnApp)

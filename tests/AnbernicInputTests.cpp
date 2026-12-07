@@ -9,6 +9,8 @@
 #include "AnbernicInput.h"
 #include "Keys.h"  // from deki-input
 
+#include <vector>
+
 using DekiAnbernic::AnbernicInput;
 namespace Keys = DekiInput::Keys;
 
@@ -32,6 +34,31 @@ TEST(AnbernicInput, TheDPadButtonsPressTheArrows)
     EXPECT_EQ(AnbernicInput::KeyForCode(108), Keys::Down);
     EXPECT_EQ(AnbernicInput::KeyForCode(105), Keys::Left);
     EXPECT_EQ(AnbernicInput::KeyForCode(106), Keys::Right);
+}
+
+// Start and A both press Enter, and the d-pad and the stick both press the
+// arrows: letting go of one while the other is held keeps the key down, and
+// the game hears one press and one release. A release with nothing down (a
+// button held as the game started) leaves the next press working.
+TEST(AnbernicInput, AKeyTwoButtonsHoldIsDownUntilBothAreLetGo)
+{
+    AnbernicInput input;
+    std::vector<DekiInput::InputEvent> events;
+    input.RegisterEventCallback([&](const DekiInput::InputEvent& event) { events.push_back(event); });
+
+    input.Press(Keys::Enter, true);   // A
+    input.Press(Keys::Enter, true);   // Start
+    input.Press(Keys::Enter, false);  // A let go
+    EXPECT_TRUE(input.IsKeyPressed(Keys::Enter));
+    input.Press(Keys::Enter, false);  // Start let go
+    EXPECT_FALSE(input.IsKeyPressed(Keys::Enter));
+    ASSERT_EQ(events.size(), 2u);
+    EXPECT_EQ(events[0].type, DekiInput::InputEventType::KeyDown);
+    EXPECT_EQ(events[1].type, DekiInput::InputEventType::KeyUp);
+
+    input.Press(Keys::Enter, false);
+    input.Press(Keys::Enter, true);
+    EXPECT_TRUE(input.IsKeyPressed(Keys::Enter));
 }
 
 // Menu goes back to the firmware's menu and presses no key; the 354 a short

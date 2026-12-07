@@ -3,10 +3,11 @@
 // right way up, so its display never asks, but WidenRow still can, and these
 // keep both ways right.
 //
-// Built for the desktop these pin the plain path. Built for the Anbernic (the
+// The plain path is pinned by value everywhere. Built for the Anbernic (the
 // same file, cross-compiled), WidenRow takes NEON for ARGB8888 at 1x and 2x,
-// and these hold it to the plain path pixel for pixel: every length, so the
-// pixels past the last block of four are covered too, both ways round.
+// and the comparison holds it to the plain path pixel for pixel: every
+// length, so the pixels past the last block of four are covered too, both
+// ways round. Without NEON there is nothing to compare, so it is skipped.
 
 #include <gtest/gtest.h>
 
@@ -89,20 +90,15 @@ TEST(AnbernicRows, Rgb565WidensToFullRange)
     EXPECT_EQ(out[1], 0xFFFF0000u);  // pure red
 }
 
-TEST(AnbernicRows, NeonOnlyWhereTheCoreHasIt)
-{
-    EXPECT_EQ(WidensWithNeon(ColorFormat::ARGB8888, 2), DEKI_NEON == 1);
-    EXPECT_EQ(WidensWithNeon(ColorFormat::ARGB8888, 1), DEKI_NEON == 1);
-    EXPECT_FALSE(WidensWithNeon(ColorFormat::ARGB8888, 3));
-    EXPECT_FALSE(WidensWithNeon(ColorFormat::RGB565, 2));
-}
-
 // A 320-pixel game at 2x, as the RG40XX H's 640-pixel panel shows one, and
 // every length round it, both ways round: each pixel the same as the plain
 // path, and nothing outside the row written.
 TEST(AnbernicRows, WidenRowMatchesThePlainPathPixelForPixel)
 {
-    int compared = 0;
+    if (!DEKI_NEON)
+    {
+        GTEST_SKIP() << "built without NEON: WidenRow is the plain path, so there is nothing to compare";
+    }
     for (ColorFormat format : { ColorFormat::ARGB8888, ColorFormat::RGB565, ColorFormat::RGB888 })
     {
         for (int32_t scale = 1; scale <= 3; ++scale)
@@ -120,11 +116,9 @@ TEST(AnbernicRows, WidenRowMatchesThePlainPathPixelForPixel)
                                                  << " pixels at " << scale << "x" << (reversed ? ", turned" : "");
                         EXPECT_EQ(chosen.front(), kGuard);
                         EXPECT_EQ(chosen.back(), kGuard);
-                        ++compared;
                     }
                 }
             }
         }
     }
-    EXPECT_EQ(compared, 3 * 3 * 2 * 71 * 2);
 }

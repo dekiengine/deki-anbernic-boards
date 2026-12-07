@@ -118,14 +118,14 @@ int AnbernicVersionCode(const std::string& text)
     return code >= 1 && code <= 2000000000 ? static_cast<int>(code) : 0;
 }
 
-// What a device must have for the packages a build compiles, into `needs`:
-// each package names it in its package.json ("deviceNeeds": ["wifi"]).
-// Sorted, each once. False, with `error` set, for a need that is not a name
-// the store's device list uses: leaving it out would offer the app to
-// devices without it.
-bool AnbernicDeviceNeeds(const std::string& projectPath, const PlatformConfig& config,
-                         const std::vector<std::string>& packageDefines, std::vector<std::string>& needs,
-                         std::string& error)
+}  // namespace
+
+// Each package names what it needs in its package.json ("deviceNeeds":
+// ["wifi"]). A need that is not a name the store's device list uses is an
+// error: leaving it out would offer the app to devices without it.
+bool AnbernicBuilder::DeviceNeeds(const std::string& projectPath, const PlatformConfig& config,
+                                  const std::vector<std::string>& packageDefines, std::vector<std::string>& needs,
+                                  std::string& error)
 {
     const auto packages = CMakeGen::ScanPackageManifests(projectPath);
     // The packages the platform always needs, whether or not a scene names
@@ -170,7 +170,6 @@ bool AnbernicDeviceNeeds(const std::string& projectPath, const PlatformConfig& c
     needs.assign(found.begin(), found.end());
     return true;
 }
-}  // namespace
 
 AnbernicBuilder::AnbernicBuilder()
 {
@@ -995,7 +994,7 @@ void AnbernicBuilder::DoBuild(const std::string& projectPath, BuildOutputCallbac
             return;
         }
         const fs::path zipPath = fs::path(buildDir) / "store" / (sources.folder + ".zip");
-        if (!AnbernicDeviceNeeds(projectPath, m_PlatformConfig, m_PackageDefines, description.needs, error) ||
+        if (!DeviceNeeds(projectPath, m_PlatformConfig, m_PackageDefines, description.needs, error) ||
             !WriteStoreZip(fs::path(buildDir) / "APPS" / sources.folder, sources.icon, description, zipPath, error))
         {
             Fail("Could not make the zip for the Deki store: " + error, out, progress);

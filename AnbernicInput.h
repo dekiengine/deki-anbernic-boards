@@ -53,8 +53,6 @@ private:
     std::unordered_map<uint32_t, int> m_KeyDownCount;
 
     void Notify(const DekiInput::InputEvent& event);
-    // A button or direction holding `key` went down or up.
-    void Press(uint32_t key, bool down);
     // An axis moved: presses or releases the keys for its two ends.
     void MoveAxis(Axis& axis, uint16_t code, int32_t value);
 
@@ -71,6 +69,10 @@ public:
     bool IsKeyPressed(uint32_t key) const override;
     /// Stick 0 the left, 1 the right, from the device with buttons.
     bool GetStick(int stick, float* x, float* y) const override;
+
+    /// A button or direction holding `key` went down or up. The key is down
+    /// while any of them holds it. Update calls it; public so a test can.
+    void Press(uint32_t key, bool down);
 
     /// Where an axis at `value` is in its range [low, high], from -1 to 1.
     /// 0 for an axis with no range.

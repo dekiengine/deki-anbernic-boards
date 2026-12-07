@@ -59,6 +59,16 @@ TEST(AnbernicSsh, TheCommandsLogInWithAKeyOnly)
     EXPECT_EQ(ScpCommandLine("scp", t, "C:/b/APPS/Farm.sh", "/x", false).find(" -r "), std::string::npos);
 }
 
+// scp takes the first ':' after the host for the start of the path, so it is
+// given an IPv6 address in brackets; ssh takes the address as it is.
+TEST(AnbernicSsh, AnIpv6AddressIsBracketedForScp)
+{
+    SshTarget t;
+    t.host = "fe80::1";
+    EXPECT_NE(ScpCommandLine("scp", t, "C:/b/APPS/Farm.sh", "/x", false).find(" root@[fe80::1]:/x"), std::string::npos);
+    EXPECT_NE(SshCommandLine("ssh", t, "sync").find(" root@fe80::1 \"sync\""), std::string::npos);
+}
+
 // A handheld that drops off the Wi-Fi mid-install fails the install rather
 // than hanging it: both ask the handheld if it is still there; and a command
 // that is done ends.

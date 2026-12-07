@@ -114,6 +114,14 @@ public:
     /// Where the installed cross compiler's bin/ folder is.
     static std::string CompilerBinDir();
 
+    /// What a device must have for the packages a build for `config`
+    /// compiles, into `needs`, sorted, each once: the store offers the app
+    /// only to devices that have them. False, with `error` set, for a need
+    /// that is not a store need name.
+    static bool DeviceNeeds(const std::string& projectPath, const PlatformConfig& config,
+                            const std::vector<std::string>& packageDefines, std::vector<std::string>& needs,
+                            std::string& error);
+
     /// The files of the toolchain's C library that a game linked to it ships
     /// in runtime/, the loader first.
     static const std::vector<std::string>& RuntimeLibraryNames();

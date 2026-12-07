@@ -136,9 +136,12 @@ std::string SshCommandLine(const std::string& ssh, const SshTarget& target, cons
 std::string ScpCommandLine(const std::string& scp, const SshTarget& target, const fs::path& local,
                            const std::string& remotePath, bool folder)
 {
+    // scp ends the host at its first ':', so an IPv6 address goes in
+    // brackets; ssh takes it bare.
+    const std::string host = target.host.find(':') != std::string::npos ? "[" + target.host + "]" : target.host;
     return "\"" + scp + "\" -q -o BatchMode=yes -o ConnectTimeout=8 " + kAlive +
            " -o StrictHostKeyChecking=accept-new " + std::string(folder ? "-r " : "") + QuoteLocal(local) + " " +
-           target.user + "@" + target.host + ":" + remotePath;
+           target.user + "@" + host + ":" + remotePath;
 }
 
 std::map<std::string, std::string> ParseSha256Sums(const std::string& output)
