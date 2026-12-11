@@ -141,10 +141,8 @@ void AnbernicInput::Notify(const DekiInput::InputEvent& event)
     }
 }
 
-bool AnbernicInput::GetPointerPosition(int32_t* x, int32_t* y) const
+bool AnbernicInput::GetPointerPosition([[maybe_unused]] int32_t* x, [[maybe_unused]] int32_t* y) const
 {
-    (void)x;
-    (void)y;
     return false;  // no touch screen, no mouse
 }
 

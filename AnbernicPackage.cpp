@@ -31,7 +31,7 @@ using namespace DekiAnbernic;
 extern "C"
 {
     // Registers the package's components once. Returns how many there are.
-    DEKI_ANBERNIC_API int DekiAnbernicEnsureRegistered(void)
+    DEKI_ANBERNIC_API int DekiAnbernicEnsureRegistered()
     {
         if (s_AnbernicRegistered)
         {
@@ -49,12 +49,12 @@ extern "C"
     // Plugin metadata
     // =============================================================================
 
-    DEKI_PLUGIN_API const char* DekiPluginGetName(void)
+    DEKI_PLUGIN_API const char* DekiPluginGetName()
     {
         return "Deki Anbernic Package";
     }
 
-    DEKI_PLUGIN_API const char* DekiPluginGetVersion(void)
+    DEKI_PLUGIN_API const char* DekiPluginGetVersion()
     {
 #ifdef DEKI_PACKAGE_VERSION
         return DEKI_PACKAGE_VERSION;
@@ -63,18 +63,18 @@ extern "C"
 #endif
     }
 
-    DEKI_PLUGIN_API int DekiPluginInit(void)
+    DEKI_PLUGIN_API int DekiPluginInit()
     {
         return 0;
     }
 
-    DEKI_PLUGIN_API void DekiPluginShutdown(void)
+    DEKI_PLUGIN_API void DekiPluginShutdown()
     {
         s_AnbernicRegistered = false;
         Deki::Time::SetTimeProvider(nullptr);
     }
 
-    DEKI_PLUGIN_API int DekiPluginGetComponentCount(void)
+    DEKI_PLUGIN_API int DekiPluginGetComponentCount()
     {
         return ::DekiAnbernicGetAutoComponentCount();
     }
@@ -84,7 +84,7 @@ extern "C"
         return ::DekiAnbernicGetAutoComponentMeta(index);
     }
 
-    DEKI_PLUGIN_API void DekiPluginRegisterComponents(void)
+    DEKI_PLUGIN_API void DekiPluginRegisterComponents()
     {
         DekiAnbernicEnsureRegistered();
     }
@@ -93,7 +93,7 @@ extern "C"
     // Package-specific API, with names that do not clash when DLLs link each other
     // =============================================================================
 
-    DEKI_ANBERNIC_API const char* DekiAnbernicGetName(void)
+    DEKI_ANBERNIC_API const char* DekiAnbernicGetName()
     {
         return "Anbernic";
     }
