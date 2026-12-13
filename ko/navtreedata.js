@@ -33,15 +33,12 @@ var NAVTREE =
       [ "AnbernicInputSetup", "index.html#c-anbernicinputsetup", null ]
     ] ],
     [ "변경 내역", "index.html#changelog", [
-      [ "0.50.0", "index.html#autotoc_md0", null ],
-      [ "Added", "index.html#autotoc_md1", null ],
-      [ "Fixed", "index.html#autotoc_md2", null ],
-      [ "Changed", "index.html#autotoc_md3", null ],
-      [ "0.40.0", "index.html#autotoc_md4", null ],
-      [ "The Anbernic RG40XX H as a build target", "index.html#autotoc_md5", null ],
-      [ "Install over Wi-Fi", "index.html#autotoc_md6", null ],
-      [ "Sticks", "index.html#autotoc_md7", null ],
-      [ "Measuring", "index.html#autotoc_md8", null ]
+      [ "0.60.0", "index.html#autotoc_md0", null ],
+      [ "Changed", "index.html#autotoc_md1", null ],
+      [ "0.50.0", "index.html#autotoc_md2", null ],
+      [ "Added", "index.html#autotoc_md3", null ],
+      [ "Fixed", "index.html#autotoc_md4", null ],
+      [ "Changed", "index.html#autotoc_md5", null ]
     ] ]
   ] ]
 ];

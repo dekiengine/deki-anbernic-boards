@@ -48,7 +48,7 @@ window.addEventListener('load', function () {
 <body>
 <div class="deki-bar">
   <a class="deki-brand" href="https://dekiengine.com/zh/" aria-label="Deki">
-    <!-- The Deki icon and wordmark, as on the site (hugo-dekiengine/layouts/partials/deki-logo.html),
+    <!-- The Deki icon and wordmark, as on the site (deki-web/layouts/partials/deki-logo.html),
          from deki-brand's icon/deki-icon.svg and logo/deki-wordmark-on-dark.svg. It stays still:
          every link here loads a whole page. -->
     <svg class="deki-icon" aria-hidden="true" focusable="false" viewBox="6 4 94 94"><g><path d="M20 16 L44 34 L68 34 L92 16 L92 94 L20 94 Z M14 10 L38 28 L44 34 L20 16 Z M38 28 L62 28 L68 34 L44 34 Z M62 28 L86 10 L92 16 L68 34 Z M92 16 L92 94 L86 88 L86 10 Z M92 94 L20 94 L14 88 L86 88 Z M14 88 L14 10 L20 16 L20 94 Z" fill="#2B85C4" stroke="#2B85C4" stroke-width="6" stroke-linejoin="round"/><path d="M14 10 L38 28 H62 L86 10 V88 H14 Z" fill="#3BC3FF" stroke="#3BC3FF" stroke-width="6" stroke-linejoin="round"/><path d="M26 40 H74 Q78 40 78 44 V72 Q78 76 74 76 H26 Q22 76 22 72 V44 Q22 40 26 40 Z" fill="#0A0B0D"/><path d="M34 48 h8 v16 h-8 Z M58 48 h8 v16 h-8 Z" fill="#3BC3FF" fill-rule="evenodd"/></g></svg>
@@ -84,7 +84,7 @@ window.addEventListener('load', function () {
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">deki-anbernic-boards<span id="projectnumber">&#160;0.50.1</span>
+   <div id="projectname">deki-anbernic-boards<span id="projectnumber">&#160;0.60.0</span>
    </div>
    <div id="projectbrief">Deki 包参考</div>
   </td>
@@ -139,7 +139,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 <div class="contents">
 <div class="textblock"><p><a class="anchor" id="mainpage"></a></p>
 <p>将 Anbernic RG40XX H 作为构建目标。在构建面板中选择它：Build 生成用于掌机原厂固件的应用，Install 将其放到 SD 卡上或通过 Wi-Fi 发送过去，应用会出现在 Apps 列表中。</p>
-<p>仓库：<a href="https://github.com/dekiengine/deki-anbernic-boards">github.com/dekiengine/deki-anbernic-boards</a> · 最新版本：0.50.0 · 需要引擎 0.50.0 或更高版本 · 依赖：<a href="https://dekiengine.github.io/deki-input/zh/">deki-input</a>, <a href="https://dekiengine.github.io/deki-rendering/zh/">deki-rendering</a></p>
+<p>仓库：<a href="https://github.com/dekiengine/deki-anbernic-boards">github.com/dekiengine/deki-anbernic-boards</a> · 最新版本：0.60.0 · 需要引擎 0.50.0 或更高版本 · 依赖：<a href="https://dekiengine.github.io/deki-input/zh/">deki-input</a>, <a href="https://dekiengine.github.io/deki-rendering/zh/">deki-rendering</a></p>
 <p>使用 <span class="tt">DekiEditor --packages-add deki-anbernic-boards &lt;project&gt;</span> 或通过包管理器安装。引擎自身的组件和 C++ API 见 <a href="https://dekiengine.github.io/docs/zh/">Deki 文档</a>。</p>
 <p>在编辑器中显示为 **Anbernic Boards**。</p>
 <h1 class="doxsection"><a class="anchor" id="components"></a>
@@ -212,8 +212,15 @@ AnbernicInputSetup</h2>
 更新日志</h1>
 <p>更新日志为英文。</p>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md0"></a>
-0.50.0</h2>
+0.60.0</h2>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md1"></a>
+Changed</h2>
+<ul>
+<li>Code moved off C idioms, with no change in behaviour: <span class="tt">[[maybe_unused]]</span> in place of <span class="tt">(void)x</span>, <span class="tt">()</span> in place of <span class="tt">(void)</span> in parameter lists.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+0.50.0</h2>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
 Added</h2>
 <ul>
 <li><b>The RG40XX H's own settings</b> (<span class="tt">settings/</span> in its platform): terrain is drawn without its photos' relief there (Terrain's Relief off), which the Mali-G31 cannot afford beside grass and shadows at 640 x 480. A project changes it in its copy of the platform.</li>
@@ -227,45 +234,20 @@ Added</h2>
 <li><b>The volume follows the launcher.</b> A game starts at the stock launcher's volume (0 to 10), the volume buttons change it, and the launcher shows the game's level after it quits.</li>
 <li><b>No pop when a game starts or quits.</b> The codec is muted while its amplifier powers up and down, the sound fades in and out over a tenth of a second, and the volume changes only while the sound is silent.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
 Fixed</h2>
 <ul>
 <li><b>A stopped game puts the screen back.</b> SIGTERM, SIGINT and SIGHUP quit the game as Menu does, so a game stopped from outside leaves the menu its screen as it was.</li>
 <li><b>Install over Wi-Fi no longer hangs.</b> Each step's connection gives up on a handheld that stops answering, and a step that is done ends: Windows' ssh waited for the editor's input to close, long after the command.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
 Changed</h2>
 <ul>
 <li><span class="tt">minEngine</span> 0.50.0: uses what is new in engine 0.50.0, so an older editor keeps this package's previous version.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
-0.40.0</h2>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
-The Anbernic RG40XX H as a build target</h2>
-<ul>
-<li><span class="tt">anbernic_rg40xx_h</span>: 640x480 ARGB8888, cross-compiled with Arm's <span class="tt">aarch64-none-linux-gnu</span> toolchain and linked static.</li>
-<li>Display: sets <span class="tt">/dev/fb0</span> to the panel's size in ARGB8888 with two pages, flips between them on its own thread, and puts the firmware's mode back when the game quits.</li>
-<li>Input: the buttons from the <span class="tt">ANBERNIC-keys</span> device, the d-pad and the left stick as keys; Menu quits.</li>
-<li>Install: <span class="tt">&lt;Name&gt;.sh</span> and <span class="tt">&lt;Name&gt;/</span> in <span class="tt">Roms/APPS/</span> on a stock firmware card, with <span class="tt">Imgs/&lt;Name&gt;.png</span> as its picture. The script goes last, so the Apps list shows the game only once it is whole.</li>
-</ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md6"></a>
-Install over Wi-Fi</h2>
-<ul>
-<li>With the handheld's address in the platform (<b>Install over Wi-Fi</b>: <span class="tt">frameworkOptions</span> <span class="tt">sshHost</span>, <span class="tt">sshUser</span>, <span class="tt">sshCard</span>), Install offers it beside the SD cards, as the target <span class="tt">ssh:root@&lt;address&gt;</span>. It copies with the computer's own <span class="tt">ssh</span> and <span class="tt">scp</span>, logs in with its key only, and installs as onto a card: a hidden folder first, every file checked against the build (SHA-256) before it replaces the old app, the script last, an app the editor did not install left alone. A refused login says how to add the key; the README has the steps, and the stock firmware's <span class="tt">/root</span> permissions trap.</li>
-</ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md7"></a>
-Sticks</h2>
-<ul>
-<li>Both sticks are read as sticks (<span class="tt">DekiInput::GetStick</span>), from -1 to 1 over each axis' own range; the left one still sends the arrow keys too.</li>
-</ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md8"></a>
-Measuring</h2>
-<ul>
-<li>A file named <span class="tt">profile</span> beside the game turns on a report in its log every 2 s: frames and their spacing, the engine's update, render and present, each kind of component and blit path, the costliest objects, and the display thread's copy; on the GPU, what it spent on each stage of a frame. With <span class="tt">trace</span> in that file, every frame also goes to <span class="tt">trace.txt</span>: when it was handed over, its time step, the camera in screen pixels, and when it went up on the panel.</li>
-</ul>
 <p>更早的版本：<a href="https://github.com/dekiengine/deki-anbernic-boards/blob/master/CHANGELOG.md">CHANGELOG.md</a></p>
 <hr  />
-<p>由包的反射数据生成（引擎 0.50.1）。属性名就是场景文件中使用的键。重命名后会保留别名（<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">兼容性</a>）。 </p>
+<p>由包的反射数据生成（引擎 0.60.0）。属性名就是场景文件中使用的键。重命名后会保留别名（<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">兼容性</a>）。 </p>
 </div></div><!-- PageDoc -->
 <a href="doxygen_crawl.html"></a>
 </div><!-- contents -->
