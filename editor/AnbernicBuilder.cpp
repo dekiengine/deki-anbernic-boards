@@ -503,7 +503,7 @@ public:
             BeginPropertyContext();
             EditorUI& ui = EditorUI::Get();
             ui.PropertyRow("Address");
-            ui.InputTextWithHint("##SshHost", "192.168.0.133", m_Host, sizeof(m_Host));
+            ui.InputTextWithHint("##SshHost", "192.168.1.50", m_Host, sizeof(m_Host));
             ui.PropertyRow("User");
             ui.InputText("##SshUser", m_User, sizeof(m_User));
             ui.PropertyRow("Card Folder");

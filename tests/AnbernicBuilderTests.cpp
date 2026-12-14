@@ -256,22 +256,22 @@ TEST(AnbernicBuilder, AnAddressOffersTheHandheldOverWiFi)
     EXPECT_FALSE(AnbernicBuilder::SshTargetOf(config, target));
     EXPECT_EQ(AnbernicBuilder::SshCardOf(config), "/mnt/mmc");
 
-    config.SetOption("sshHost", "192.168.0.133");
+    config.SetOption("sshHost", "192.168.1.50");
     ASSERT_TRUE(AnbernicBuilder::SshTargetOf(config, target));
     EXPECT_EQ(target.user, "root");
-    EXPECT_EQ(target.host, "192.168.0.133");
+    EXPECT_EQ(target.host, "192.168.1.50");
 
     AnbernicBuilder builder;
     builder.SetPlatformConfig(config);
     bool offered = false;
     for (const DeployTarget& t : builder.EnumerateDeployTargets())
     {
-        offered = offered || t.id == "ssh:root@192.168.0.133";
+        offered = offered || t.id == "ssh:root@192.168.1.50";
     }
     EXPECT_TRUE(offered);
-    EXPECT_EQ(builder.DescribePlatform(config)[4].second, "root@192.168.0.133");
+    EXPECT_EQ(builder.DescribePlatform(config)[4].second, "root@192.168.1.50");
 
-    config.SetOption("sshHost", "192.168.0.133; reboot");
+    config.SetOption("sshHost", "192.168.1.50; reboot");
     EXPECT_FALSE(AnbernicBuilder::SshTargetOf(config, target));
     EXPECT_FALSE(builder.ValidatePlatform(config).empty());
 }

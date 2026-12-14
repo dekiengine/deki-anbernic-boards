@@ -3,6 +3,12 @@
 Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 [engine changelog](https://github.com/dekiengine/deki-engine/blob/master/CHANGELOG.md).
 
+## Unreleased
+
+### Changed
+- Examples and hints show the device at `192.168.1.50`, a typical home
+  network address, in place of one from the developer's own network.
+
 ## 0.60.0
 
 ### Changed

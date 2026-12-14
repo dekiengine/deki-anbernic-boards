@@ -32,7 +32,7 @@ struct SshTarget
     std::string host;
 };
 
-/// The deploy target id prefix for an install over SSH: "ssh:root@192.168.0.133".
+/// The deploy target id prefix for an install over SSH: "ssh:root@192.168.1.50".
 inline constexpr const char* kSshTargetPrefix = "ssh:";
 
 /// "ssh:user@host" (or "ssh:host", user root) as a target. False when it is

@@ -12,10 +12,10 @@ using namespace DekiEditor;
 TEST(AnbernicSsh, ATargetIdNamesTheUserAndTheAddress)
 {
     SshTarget t;
-    ASSERT_TRUE(ParseSshTarget("ssh:root@192.168.0.133", t));
+    ASSERT_TRUE(ParseSshTarget("ssh:root@192.168.1.50", t));
     EXPECT_EQ(t.user, "root");
-    EXPECT_EQ(t.host, "192.168.0.133");
-    EXPECT_EQ(SshTargetId(t), "ssh:root@192.168.0.133");
+    EXPECT_EQ(t.host, "192.168.1.50");
+    EXPECT_EQ(SshTargetId(t), "ssh:root@192.168.1.50");
 
     ASSERT_TRUE(ParseSshTarget("ssh:rg40xxh.local", t));
     EXPECT_EQ(t.user, "root") << "the stock firmware's user when none is given";
@@ -29,7 +29,7 @@ TEST(AnbernicSsh, ATargetIdNamesTheUserAndTheAddress)
 
 TEST(AnbernicSsh, OnlyPlainNamesAndFoldersGoIntoACommand)
 {
-    EXPECT_TRUE(SshNameIsPlain("192.168.0.133"));
+    EXPECT_TRUE(SshNameIsPlain("192.168.1.50"));
     EXPECT_TRUE(SshNameIsPlain("fe80::1"));
     EXPECT_TRUE(SshNameIsPlain("my-handheld.local"));
     EXPECT_FALSE(SshNameIsPlain(""));
@@ -47,15 +47,15 @@ TEST(AnbernicSsh, OnlyPlainNamesAndFoldersGoIntoACommand)
 TEST(AnbernicSsh, TheCommandsLogInWithAKeyOnly)
 {
     SshTarget t;
-    t.host = "192.168.0.133";
+    t.host = "192.168.1.50";
     const std::string ssh = SshCommandLine("ssh", t, "sync");
     EXPECT_NE(ssh.find("BatchMode=yes"), std::string::npos) << "never stops for a password";
-    EXPECT_NE(ssh.find("root@192.168.0.133 \"sync\""), std::string::npos);
+    EXPECT_NE(ssh.find("root@192.168.1.50 \"sync\""), std::string::npos);
 
     const std::string scp = ScpCommandLine("scp", t, "C:/b/APPS/Farm", "/mnt/mmc/Roms/APPS/.Farm.deki-install", true);
     EXPECT_NE(scp.find("BatchMode=yes"), std::string::npos);
     EXPECT_NE(scp.find(" -r "), std::string::npos);
-    EXPECT_NE(scp.find("root@192.168.0.133:/mnt/mmc/Roms/APPS/.Farm.deki-install"), std::string::npos);
+    EXPECT_NE(scp.find("root@192.168.1.50:/mnt/mmc/Roms/APPS/.Farm.deki-install"), std::string::npos);
     EXPECT_EQ(ScpCommandLine("scp", t, "C:/b/APPS/Farm.sh", "/x", false).find(" -r "), std::string::npos);
 }
 
@@ -75,7 +75,7 @@ TEST(AnbernicSsh, AnIpv6AddressIsBracketedForScp)
 TEST(AnbernicSsh, TheCommandsGiveUpOnAHandheldThatStopsAnswering)
 {
     SshTarget t;
-    t.host = "192.168.0.133";
+    t.host = "192.168.1.50";
     EXPECT_NE(SshCommandLine("ssh", t, "sync").find("ServerAliveInterval="), std::string::npos);
     // And ssh reads no input, which would keep it waiting after the command.
     EXPECT_NE(SshCommandLine("ssh", t, "sync").find(" -n "), std::string::npos);
@@ -97,11 +97,11 @@ TEST(AnbernicSsh, TheHandheldsChecksumsAreReadByPath)
 TEST(AnbernicSsh, AFailedLoginSaysWhatToDo)
 {
     SshTarget t;
-    t.host = "192.168.0.133";
-    EXPECT_NE(ExplainSshFailure("root@192.168.0.133: Permission denied (publickey,password).", t).find("key"),
+    t.host = "192.168.1.50";
+    EXPECT_NE(ExplainSshFailure("root@192.168.1.50: Permission denied (publickey,password).", t).find("key"),
               std::string::npos);
     EXPECT_NE(
-        ExplainSshFailure("ssh: connect to host 192.168.0.133 port 22: Connection timed out", t).find("did not answer"),
+        ExplainSshFailure("ssh: connect to host 192.168.1.50 port 22: Connection timed out", t).find("did not answer"),
         std::string::npos);
     EXPECT_NE(ExplainSshFailure("something else", t).find("something else"), std::string::npos);
 }
