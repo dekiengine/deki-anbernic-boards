@@ -3,7 +3,7 @@
 Notable changes to `deki-anbernic-boards`. Engine and editor changes are in the
 [engine changelog](https://github.com/dekiengine/deki-engine/blob/master/CHANGELOG.md).
 
-## Unreleased
+## 0.60.1
 
 ### Changed
 - Examples and hints show the device at `192.168.1.50`, a typical home
