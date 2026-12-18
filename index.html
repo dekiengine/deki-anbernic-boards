@@ -83,7 +83,7 @@ window.addEventListener('load', function () {
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">deki-anbernic-boards<span id="projectnumber">&#160;0.60.0</span>
+   <div id="projectname">deki-anbernic-boards<span id="projectnumber">&#160;0.60.1</span>
    </div>
    <div id="projectbrief">Deki package reference</div>
   </td>
@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 <div class="contents">
 <div class="textblock"><p><a class="anchor" id="mainpage"></a></p>
 <p>Build target for the Anbernic RG40XX H: builds a game for its stock firmware and installs it on the SD card or over Wi-Fi</p>
-<p>Repository: <a href="https://github.com/dekiengine/deki-anbernic-boards">github.com/dekiengine/deki-anbernic-boards</a> · Latest release: 0.60.0 · Needs engine 0.50.0+ · Requires: <a href="https://dekiengine.github.io/deki-input/">deki-input</a>, <a href="https://dekiengine.github.io/deki-rendering/">deki-rendering</a></p>
+<p>Repository: <a href="https://github.com/dekiengine/deki-anbernic-boards">github.com/dekiengine/deki-anbernic-boards</a> · Latest release: 0.60.1 · Needs engine 0.50.0+ · Requires: <a href="https://dekiengine.github.io/deki-input/">deki-input</a>, <a href="https://dekiengine.github.io/deki-rendering/">deki-rendering</a></p>
 <p>Install with <span class="tt">DekiEditor --packages-add deki-anbernic-boards &lt;project&gt;</span>, or from the Package Manager. The engine's own components and C++ API are in the <a href="https://dekiengine.github.io/docs/">Deki docs</a>.</p>
 <p>Shown in the editor as <b>Anbernic Boards</b>.</p>
 <h1 class="doxsection"><a class="anchor" id="components"></a>
@@ -210,42 +210,22 @@ AnbernicInputSetup</h2>
 <h1 class="doxsection"><a class="anchor" id="changelog"></a>
 Changelog</h1>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md0"></a>
-0.60.0</h2>
+0.60.1</h2>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md1"></a>
+Changed</h2>
+<ul>
+<li>Examples and hints show the device at <span class="tt">192.168.1.50</span>, a typical home network address, in place of one from the developer's own network.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+0.60.0</h2>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
 Changed</h2>
 <ul>
 <li>Code moved off C idioms, with no change in behaviour: <span class="tt">[[maybe_unused]]</span> in place of <span class="tt">(void)x</span>, <span class="tt">()</span> in place of <span class="tt">(void)</span> in parameter lists.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
-0.50.0</h2>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
-Added</h2>
-<ul>
-<li><b>The RG40XX H's own settings</b> (<span class="tt">settings/</span> in its platform): terrain is drawn without its photos' relief there (Terrain's Relief off), which the Mali-G31 cannot afford beside grass and shadows at 640 x 480. A project changes it in its copy of the platform.</li>
-<li><b>The RG40XX H names its GPU</b> (<span class="tt">gpu</span>: <span class="tt">Mali-G31</span> in its platform's options), so a shader's Inspector measures it there first.</li>
-<li><b>A second context for compiling</b>: the display gives deki-rendering a context sharing its own on another thread, with no surface (<span class="tt">EGL_KHR_surfaceless_context</span>), so deki-3d links programs while the game draws.</li>
-<li>Development builds: the Build panel's Development Build reaches the game (<span class="tt">DEKI_DEVELOPMENT</span>), so the editor's Frame Debugger can take its frames.</li>
-<li><b>The GPU draws the game.</b> On the RG40XX H the Mali-G31 builds each frame through OpenGL ES 3 with deki-rendering's <span class="tt">GLPresenter</span>: sprites, text, shapes, deki-3d's meshes, the 2D light and screen effects, shown with a swap that waits for the panel. The platform provides <span class="tt">opengl</span>, and <span class="tt">AnbernicDisplaySetup</span> has <b>Use GPU</b> and <b>Draw 2D On GPU</b> (both on). When the GPU does not come up, the CPU draws every frame as before. The driver is the stock firmware's <span class="tt">/usr/lib/libmali.so</span>, opened by its path: the <span class="tt">libEGL.so.1</span> the system finds first is Mesa's, which cannot drive it.</li>
-<li><b>The game carries its own C library.</b> The GPU driver needs a shared C library, so the game is no longer static: the toolchain's glibc (2.6 MB, stripped) ships in <span class="tt">runtime/</span> with the game, and <span class="tt">DekiGame</span> is a small static starter (<span class="tt">resources/launcher/DekiLauncher.cc</span>) that runs it through that library's loader. The launch script, the store app and Install over Wi-Fi run <span class="tt">DekiGame</span> as before. The game still does not depend on the firmware's C library, whatever its version. A platform with <span class="tt">static</span> on builds as before and must not provide <span class="tt">opengl</span>; the build refuses both.</li>
-<li><b>A zip for the Deki store.</b> With an app ID in the platform's new Store section (and a version and version code), each build also makes <span class="tt">store/&lt;App&gt;.zip</span>: the game, its data, its picture and <span class="tt">deki-app.json</span>, which says what the app is, the model it is for, what a device needs (from the packages built) and the screen it is laid out for. No launch script: the store app on the handheld writes its own. Files are stored, not compressed, so the store app unpacks them by copying.</li>
-<li><b>Sound.</b> <span class="tt">AnbernicAudioSetup</span>, in the RG40XX H boot scene, plays deki-audio's mixer on the handheld's speaker and headphones (ALSA card 0, device 0, 48 kHz stereo), through the kernel's sound device: the game needs no sound library. Without deki-audio it does nothing.</li>
-<li><b>The volume follows the launcher.</b> A game starts at the stock launcher's volume (0 to 10), the volume buttons change it, and the launcher shows the game's level after it quits.</li>
-<li><b>No pop when a game starts or quits.</b> The codec is muted while its amplifier powers up and down, the sound fades in and out over a tenth of a second, and the volume changes only while the sound is silent.</li>
-</ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
-Fixed</h2>
-<ul>
-<li><b>A stopped game puts the screen back.</b> SIGTERM, SIGINT and SIGHUP quit the game as Menu does, so a game stopped from outside leaves the menu its screen as it was.</li>
-<li><b>Install over Wi-Fi no longer hangs.</b> Each step's connection gives up on a handheld that stops answering, and a step that is done ends: Windows' ssh waited for the editor's input to close, long after the command.</li>
-</ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
-Changed</h2>
-<ul>
-<li><span class="tt">minEngine</span> 0.50.0: uses what is new in engine 0.50.0, so an older editor keeps this package's previous version.</li>
-</ul>
 <p>Earlier releases: <a href="https://github.com/dekiengine/deki-anbernic-boards/blob/master/CHANGELOG.md">CHANGELOG.md</a>.</p>
 <hr  />
-<p>Generated from the package's reflection data (engine 0.60.0). Property names are the keys used in scene files. Renames keep an alias (<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">compatibility</a>). </p>
+<p>Generated from the package's reflection data (engine 0.60.1). Property names are the keys used in scene files. Renames keep an alias (<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">compatibility</a>). </p>
 </div></div><!-- PageDoc -->
 <a href="doxygen_crawl.html"></a>
 </div><!-- contents -->
